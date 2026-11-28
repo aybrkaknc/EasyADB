@@ -425,4 +425,10 @@
     <string name="pc_ask_send_title">%1$s wants to send files to this phone</string>
     <string name="pc_ask_send_text">To %1$s (%2$s):</string>
     <string name="pc_ask_send_more">and %1$d more</string>
+    <string name="skip_this">Skip this</string>
+    <string name="result_skipped">Skipped.</string>
+    <string name="result_skipped_status">skipped</string>
+    <string name="summary_skipped">%1$s, %2$d skipped</string>
+    <string name="end_backup_skipped">No backup was made</string>
+    <string name="job_retry_rest">Retry the missing ones</string>
 </resources>

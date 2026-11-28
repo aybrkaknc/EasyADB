@@ -9,8 +9,10 @@ import com.aybrkaknc.easyandroid.core.AppException
 import com.aybrkaknc.easyandroid.core.ErrorCode
 import com.aybrkaknc.easyandroid.core.FileSetKind
 import com.aybrkaknc.easyandroid.core.PcJob
+import com.aybrkaknc.easyandroid.core.PcLink
 import com.aybrkaknc.easyandroid.core.PcStatus
 import com.aybrkaknc.easyandroid.core.Stage
+import com.aybrkaknc.easyandroid.core.batchName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.OffsetDateTime
 
 /**
  * Backups that the PC asks the phone for: messages, call logs, wallpapers and system settings.
@@ -53,7 +56,8 @@ object PcJobs {
         val job = runCatching { link.pendingJob() }.getOrNull() ?: return
         link.takeJob()
         if (isBusy(context, job)) return
-        if (Env.prefs.trustedPcs().none { it.id == job.pc && job.pc.isNotEmpty() }) {
+        // A backup that the PC takes by itself is only shown here, so there is nothing to allow.
+        if (job.type != "watch" && Env.prefs.trustedPcs().none { it.id == job.pc && job.pc.isNotEmpty() }) {
             val stage = if (PcApproval.canNotify(context)) "approval" else "open"
             link.reportJob(PcStatus(job.id, "waiting", stage = stage))
             val answer = PcApproval.ask(context, job) { runCatching { link.cancelRequested(job.id) }.getOrDefault(false) }
@@ -123,8 +127,75 @@ object PcJobs {
         }
     }
 
+    /**
+     * Shows a backup that the PC takes. The PC does the work; this only follows it and lets the
+     * user leave an app out or stop it.
+     */
+    private fun watch(context: Context, job: PcJob) {
+        val link = Env.pc()
+        if (job.names.isEmpty()) return refuse(job, job.type)
+        val parts = job.parts.map(PcLink::stageOf)
+        val apps = job.packages.size == job.names.size
+        val names = job.names.indices.map { if (apps) appLabel(context, job.packages[it]) else job.names[it] }
+        link.reportJob(PcStatus(job.id, "running"))
+        var beat = -1L
+        var heard = SystemClock.elapsedRealtime()
+        Jobs.start(
+            context, R.string.job_backup, names.indices.toList(), { names[it] },
+            info = {
+                ItemInfo(
+                    detail = UiText(R.string.job_to_pc), packageName = job.packages.getOrNull(it), parts = parts,
+                    remote = true, skippable = apps,
+                )
+            },
+            after = {
+                val status = if (Jobs.state.value?.cancelled == true) "cancelled" else "done"
+                runCatching { link.reportJob(PcStatus(job.id, status)) }
+            },
+        ) { index, task ->
+            var skipAsked = false
+            var notes = emptyList<UiText>()
+            while (true) {
+                if (task.cancelled()) throw AppException(ErrorCode.CANCELLED)
+                if (apps && task.skipRequested() && !skipAsked) {
+                    link.skip(job.id, job.packages[index])
+                    skipAsked = true
+                }
+                val progress = link.progress(job.id)
+                val now = SystemClock.elapsedRealtime()
+                if (progress != null && progress.beat != beat) {
+                    beat = progress.beat
+                    heard = now
+                }
+                when (watchStep(progress, index)) {
+                    WatchStep.DONE -> break
+                    WatchStep.WARNING -> {
+                        notes = listOf(pcNoteText("data_skipped"))
+                        break
+                    }
+                    WatchStep.SKIPPED -> throw AppException(ErrorCode.SKIPPED)
+                    WatchStep.FAILED -> throw AppException(ErrorCode.PC_FAILED)
+                    WatchStep.CANCELLED -> throw AppException(ErrorCode.CANCELLED)
+                    WatchStep.STOPPED -> throw AppException(ErrorCode.PC_STOPPED)
+                    WatchStep.RUNNING -> progress?.takeIf { it.stage.isNotEmpty() }
+                        ?.let { task.progress(PcLink.stageOf(it.stage), it.done, it.total) }
+                    WatchStep.WAITING -> Unit
+                }
+                if (now - heard > SILENCE_MS) throw AppException(ErrorCode.PC_LOST)
+                Thread.sleep(500)
+            }
+            notes
+        }
+    }
+
+    private fun appLabel(context: Context, packageName: String): String = runCatching {
+        val manager = context.packageManager
+        manager.getApplicationLabel(manager.getApplicationInfo(packageName, 0)).toString()
+    }.getOrDefault(packageName)
+
     private fun run(context: Context, job: PcJob) {
         if (job.type == "receive") return receive(context, job)
+        if (job.type == "watch") return watch(context, job)
         val link = Env.pc()
         val items: List<Item> = when (job.type) {
             "files" -> job.kinds.map { name -> KINDS[name]?.let(Item::Files) ?: return refuse(job, name) }
@@ -134,6 +205,7 @@ object PcJobs {
         if (items.isEmpty()) return refuse(job, "")
         // The ids of the backups made, which the PC copies when this job is done.
         val made = ArrayList<String>()
+        val folder = batchName(OffsetDateTime.now())
         link.reportJob(PcStatus(job.id, "running", stage = "prepare"))
         Jobs.start(
             context, R.string.job_backup, items, { it.label(context) },
@@ -153,11 +225,11 @@ object PcJobs {
             },
         ) { item, task ->
             when (item) {
-                is Item.Files -> made += "id:" + Env.files().backup(item.kind, emptyList(), Env.backups().snapshot(), task)
+                is Item.Files -> made += "id:" + Env.files().backup(item.kind, emptyList(), Env.backups().snapshot(), task, batch = folder)
                 Item.System -> {
                     task.progress(Stage.SETTINGS)
                     val system = Env.system()
-                    made += "system:" + system.save(system.available(wifi = false), Env.backups().snapshot())
+                    made += "system:" + system.save(system.available(wifi = false), Env.backups().snapshot(), batch = folder)
                 }
             }
             emptyList()

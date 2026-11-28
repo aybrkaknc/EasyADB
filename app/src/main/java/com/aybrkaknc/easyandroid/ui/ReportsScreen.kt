@@ -73,15 +73,16 @@ fun ReportsScreen() {
                 ) {
                     Text(report.title, style = MaterialTheme.typography.titleMedium)
                     Text(formatDate(report.time), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val counted = stringResource(
+                        if (report.cancelled) R.string.job_summary_cancelled else R.string.job_summary,
+                        report.done, report.total, report.failed,
+                    )
                     Text(
-                        stringResource(
-                            if (report.cancelled) R.string.job_summary_cancelled else R.string.job_summary,
-                            report.done, report.total, report.failed,
-                        ),
+                        if (report.skipped == 0) counted else stringResource(R.string.summary_skipped, counted, report.skipped),
                         color = if (report.failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     )
                     if (open == index) {
-                        val rows = report.items.map { ResultRow(it.name, ResultKind.valueOf(it.kind), it.lines, it.notTried) }
+                        val rows = report.items.map { ResultRow(it.name, ResultKind.valueOf(it.kind), it.lines, it.notTried, it.skipped) }
                         val arranged = arrange(rows, { it.kind }, { it.notTried })
                         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             arranged.problems.forEach { ResultLine(it) }

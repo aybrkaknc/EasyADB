@@ -46,7 +46,7 @@ class JobService : Service() {
                 if (state == null || state.finished) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     if (state != null) {
-                        val problem = outcomeOf(state.cancelled, state.results).let { it == Outcome.WARNING || it == Outcome.INCOMPLETE }
+                        val problem = isProblem(state.cancelled, state.results)
                         manager.notify(RESULT, notification(state, if (problem) PROBLEMS else RESULTS))
                     }
                     stopSelf()

@@ -3,6 +3,8 @@ package com.aybrkaknc.easyandroid.ui
 import com.aybrkaknc.easyandroid.job.UiText
 import com.aybrkaknc.easyandroid.job.ItemInfo
 import com.aybrkaknc.easyandroid.core.Stage
+import com.aybrkaknc.easyandroid.core.batchName
+import java.time.OffsetDateTime
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -174,6 +176,8 @@ fun startBackup(model: MainViewModel, apps: List<AppInfo>, options: BackupOption
     val engine = Env.backups()
     val device by lazy { engine.snapshot() }
     val batch = PcLink.newId()
+    // The apps backed up here go into one folder.
+    val folder = batchName(OffsetDateTime.now())
     // The order in which the parts are copied.
     val parts = listOfNotNull(
         Stage.APK, Stage.OBB.takeIf { options.obb }, Stage.DATA.takeIf { options.data },
@@ -182,7 +186,12 @@ fun startBackup(model: MainViewModel, apps: List<AppInfo>, options: BackupOption
     val to = UiText(if (target == Target.PC) R.string.job_to_pc else R.string.job_to_phone)
     Jobs.start(
         Env.app, R.string.job_backup, apps, { it.label }, after = { model.refreshBackups() },
-        info = { ItemInfo(detail = to, packageName = it.packageName, parts = parts, remote = target == Target.PC) },
+        info = {
+            ItemInfo(
+                detail = to, packageName = it.packageName, parts = parts, remote = target == Target.PC,
+                skippable = target == Target.PHONE,
+            )
+        },
         retry = { left -> startBackup(model, left, options, target) },
     ) { app, task ->
         if (target == Target.PC) {
@@ -193,7 +202,7 @@ fun startBackup(model: MainViewModel, apps: List<AppInfo>, options: BackupOption
             )
             Env.pc().send(request, task).notes.map(::pcNoteText)
         } else {
-            engine.backup(app.packageName, app.label, options, device, task).notes.map(::noteText)
+            engine.backup(app.packageName, app.label, options, device, task, batch = folder).notes.map(::noteText)
         }
     }
 }

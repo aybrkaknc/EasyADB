@@ -14,3 +14,20 @@ fun receiveStep(progress: PcProgress?, index: Int): ReceiveStep = when {
     progress.index == index -> ReceiveStep.RUNNING
     else -> ReceiveStep.WAITING
 }
+
+enum class WatchStep { WAITING, RUNNING, DONE, WARNING, SKIPPED, FAILED, CANCELLED, STOPPED }
+
+/** What the PC's last report means for the item at [index] of a backup that it takes. */
+fun watchStep(progress: PcProgress?, index: Int): WatchStep = when {
+    progress == null -> WatchStep.WAITING
+    index < progress.results.size -> when (progress.results[index]) {
+        "done" -> WatchStep.DONE
+        "warning" -> WatchStep.WARNING
+        "skipped" -> WatchStep.SKIPPED
+        else -> WatchStep.FAILED
+    }
+    progress.state == "cancelled" -> WatchStep.CANCELLED
+    progress.state != "running" -> WatchStep.STOPPED
+    progress.index == index -> WatchStep.RUNNING
+    else -> WatchStep.WAITING
+}

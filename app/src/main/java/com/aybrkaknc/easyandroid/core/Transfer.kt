@@ -14,6 +14,8 @@ class Task(
     private val isCancelled: () -> Boolean = { false },
     private val onStep: (String) -> Unit = {},
     private val onSeen: (Set<Stage>) -> Unit = {},
+    private val isSkipped: () -> Boolean = { false },
+    private val onSkippable: (Boolean) -> Unit = {},
     private val onProgress: (Stage, Long, Long) -> Unit = { _, _, _ -> },
 ) {
     fun cancelled() = isCancelled()
@@ -21,9 +23,16 @@ class Task(
     /** The item the PC works on now, for example a package name. Empty when none. */
     fun step(item: String) = onStep(item)
 
+    /** The user wants the current item left out. */
+    fun skipRequested() = isSkipped()
+
     fun check() {
         if (cancelled()) throw AppException(ErrorCode.CANCELLED)
+        if (skipRequested()) throw AppException(ErrorCode.SKIPPED)
     }
+
+    /** Whether the PC that does the work can leave the current item out. */
+    fun skippable(yes: Boolean) = onSkippable(yes)
 
     fun progress(stage: Stage, done: Long = 0, total: Long = 0) = onProgress(stage, done, total)
 

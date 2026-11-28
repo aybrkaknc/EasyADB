@@ -113,7 +113,9 @@ class CoreTest {
 
     @Test
     fun namesFolders() {
-        assertEquals("com.a_20260102-030405", folderName("com.a", OffsetDateTime.parse("2026-01-02T03:04:05+03:00")))
+        assertEquals("2026-01-02_03-04-05", batchName(OffsetDateTime.parse("2026-01-02T03:04:05+03:00")))
+        assertEquals("com.a - My App", entryName("com.a", "My: App?. "))
+        assertEquals("com.foo.my_app - My App", entryName("com.foo.my_app", null))
         assertEquals("2026-01-02T03:04:05.006+03:00", timestamp(OffsetDateTime.parse("2026-01-02T03:04:05.006789+03:00")))
     }
 
@@ -349,6 +351,17 @@ class CoreTest {
         assertEquals("com.a_20260101-000000", list.backups.single().id)
         assertEquals(listOf("com.b_20260101-000000"), list.broken)
         assertEquals(listOf("system_20260101-000000.json"), list.systemSnapshots)
+    }
+
+    @Test
+    fun listsBackupsGroupedByOperation() {
+        val batch = "2026-01-02_03-04-05"
+        val out = "@@EA D $batch\n\n@@EA D $batch/com.a - A\n$easyAdb\n\n@@EA D $batch/com.b - B\n\n" +
+            "@@EA D com.c_20260101-000000/apk\n\n@@EA S $batch/system.json"
+        val list = BackupStore(FakeRoot("cd " to RootResult(0, out)), DEFAULT_ROOT).list()
+        assertEquals("$batch/com.a - A", list.backups.single().id)
+        assertEquals(listOf("$batch/com.b - B"), list.broken)
+        assertEquals(listOf("$batch/system.json"), list.systemSnapshots)
     }
 
     @Test

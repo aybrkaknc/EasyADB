@@ -157,6 +157,7 @@ class FileSetEngine(
         device: DeviceSnapshot,
         task: Task,
         now: OffsetDateTime = OffsetDateTime.now(),
+        batch: String = batchName(now),
     ): String {
         task.progress(Stage.PREPARE)
         val groups = ArrayList<Pair<String, List<String>>>()
@@ -178,9 +179,8 @@ class FileSetEngine(
         store.ensureRoot()
         if (store.freeBytes() - total < RESERVE) throw AppException(ErrorCode.NO_SPACE, total.toString())
 
-        val id = folderName(kind.prefix, now)
+        val id = store.freeId("$batch/${kind.prefix}")
         val dir = store.dir(id)
-        if (exists(dir)) throw AppException(ErrorCode.INVALID_INPUT, id)
         try {
             shell.run("mkdir -p ${q(dir)}").orThrow()
             val transfer = Transfer(shell, task)

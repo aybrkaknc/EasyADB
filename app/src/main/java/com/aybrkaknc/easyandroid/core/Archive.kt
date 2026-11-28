@@ -2,6 +2,7 @@ package com.aybrkaknc.easyandroid.core
 
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.OffsetDateTime
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -24,7 +25,7 @@ class Archive(private val shell: Root, private val store: BackupStore, private v
                     size += n
                 }
                 zip.putNextEntry(
-                    ZipEntry("$id/$stored").apply {
+                    ZipEntry("${id.substringAfterLast('/')}/$stored").apply {
                         method = ZipEntry.STORED
                         this.size = size
                         compressedSize = size
@@ -67,7 +68,8 @@ class Archive(private val shell: Root, private val store: BackupStore, private v
                     val path = Sh.checkRelative(entry.name.trimEnd('/'))
                     val first = path.substringBefore('/')
                     if (top == null) {
-                        id = freeId(first)
+                        // An import is an operation of its own.
+                        id = store.freeId("${batchName(OffsetDateTime.now())}/${Sh.checkName(first)}")
                         top = first
                     } else if (top != first) {
                         throw AppException(ErrorCode.BACKUP_INVALID, path)
@@ -84,14 +86,6 @@ class Archive(private val shell: Root, private val store: BackupStore, private v
             if (id.isNotEmpty()) runCatching { store.delete(id) }
             throw e
         }
-    }
-
-    private fun freeId(name: String): String {
-        Sh.checkName(name)
-        var id = name
-        var n = 1
-        while (shell.run("[ -e ${Sh.quote(store.dir(id))} ]").ok) id = "$name-${n++}"
-        return id
     }
 
     private fun write(source: InputStream, dest: String) {

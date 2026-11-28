@@ -22,7 +22,13 @@ import com.aybrkaknc.easyandroid.R
 import com.aybrkaknc.easyandroid.job.ResultKind
 
 /** One line of what a job did, with the words already in the language of the app. */
-data class ResultRow(val name: String, val kind: ResultKind, val lines: List<String>, val notTried: Boolean = false)
+data class ResultRow(
+    val name: String,
+    val kind: ResultKind,
+    val lines: List<String>,
+    val notTried: Boolean = false,
+    val skipped: Boolean = false,
+)
 
 /** An item that ended: a mark, its name and what there is to say about it. */
 @Composable
@@ -40,7 +46,7 @@ fun ResultLine(row: ResultRow) {
         ResultKind.FAILED -> "✕"
     }
     val status = stringResource(
-        when (row.kind) {
+        if (row.skipped) R.string.result_skipped_status else when (row.kind) {
             ResultKind.OK -> R.string.result_ok
             ResultKind.WARNING -> R.string.result_warning
             ResultKind.FAILED -> R.string.result_failed

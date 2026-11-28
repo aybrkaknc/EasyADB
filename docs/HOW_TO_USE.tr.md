@@ -39,6 +39,7 @@ EasyAndroid, root'lu bir Android telefonda PC olmadan uygulamaları yedekler, ge
 
 * **Uygulamaları yedekle** uygulama listesini hiçbiri seçili olmadan açar. İstediğiniz uygulamaları seçin ya da tümünü seçmek için seçme simgesine dokunun; bu, telefonun vazgeçemeyeceği uygulamalar (Sistem UI, Ayarlar, Shell, EasyAndroid'in kendisi ve UAD-NG listesinde güvensiz işaretli paketler) hariç hepsini seçer. Diyalogda Veri, Harici veri (`Android/data`), OBB ve sıkıştırmayı seçersiniz. APK her zaman alınır. Diyalog kaç sistem uygulamasının dahil olduğunu söyler. Veri ancak uygulama kapalıyken tutarlıdır, bu yüzden seçili uygulamalar yedeklenirken kapatılır.
 * **Uygulamalar** sayfasındaki **Bekleyen uygulamaları yedekle**, **Güncellenen uygulamaları yedekle** ve **Mevcut yedekleri yenile** uygulamaları sizin yerinize seçer: yedeği olmayanlar, kurulu sürümü yedeğinden yeni olanlar ve zaten yedeği olanlar.
+* Her yedekleme işleminin tarih ve saatini adında taşıyan kendi klasörü vardır; içinde her uygulama için bir klasör bulunur (`com.whatsapp - WhatsApp`). Yeni yedek eskisinin üzerine yazmaz. EasyADB aynı düzeni kullanır.
 * Her dosya SHA-256 özetiyle saklanır ve manifest en son yazılır, bu yüzden yarım kalan bir yedek "eksik yedek" olarak işaretlenir.
 
 ## Uygulamaları geri yükle
@@ -93,6 +94,8 @@ Bunun için telefona adb ile (USB veya Kablosuz hata ayıklama) bağlı bir PC'd
 * Uygulamalar okundukça PC'ye gönderilir ve telefonda yer kaplamaz. PC için zstd sıkıştırması kullanılamaz.
 * Klasörler **Doğrudan PC'ye** gider ya da önce telefonda alınır; bunun için klasörler kadar boş yer gerekir. Mesajlar, arama kayıtları, duvar kâğıtları ve sistem ayarları her zaman önce telefonda alınır, sonra kopyalanır.
 * PC kendi kopyasını doğruladığında uygulama telefondaki kopyanın silinip silinmeyeceğini sorar. Cevabınız olmadan hiçbir şey silinmez.
+* Bir uygulama yedeklenirken **İptal**'in yanındaki **Bunu atla** o uygulamayı bırakıp sıradakine geçer. Kopyalanan kısmı sormadan silinir. Sırası gelmeyen uygulamalar atlanamaz. Sonuçta atlandı olarak listelenir, yeniden deneme onları da alır, her şeyin atlandığı iş **Yedek alınmadı** diye biter. Yedek PC'ye gidiyorsa düğme iki tarafta da vardır ve güncel EasyADB gerekir.
+* PC'de başlatılan uygulama ya da klasör yedeği burada aynı iş sayfasında, soru sormadan görünür: ilerleme, **İptal** ve uygulamalarda **Bunu atla**. Sayfa öne getirilmez; bildirim açar. Bunun için root'lu EasyAndroid ve kabuğa verilmiş root gerekir.
 * PC'nin elindeki uygulamalar **Bekleyen uygulamaları yedekle** ve **Güncellenen uygulamaları yedekle** için yedeklenmiş sayılır.
 * PC'den, EasyADB'nin **Telefon verileri** sekmesi bu telefondan mesaj, arama kaydı, duvar kâğıdı ve sistem ayarı yedeklerini ister ve kopyalar. Telefon önce bildirimle ve uygulama içinde sorar: **Reddet**, **Yalnızca bu sefer** veya **Bu bilgisayara güven**. 2 dakika yanıt verilmezse hiçbir şey başlamaz. Güvenilen bilgisayarlar Ayarlar'da **Güvenilen bilgisayarlar** altındadır. Bu soru yalnızca EasyAndroid'in yaptıklarını kapsar; adb üzerinden root'u olan bir PC telefonu kendisi de okuyabilir. Bildirimler kapalıysa EasyADB telefonda EasyAndroid'i açar.
 * Kabuğa root vermek, telefonla eşleşmiş her PC'nin telefonda root komutu çalıştırabilmesi demektir. Yalnızca kendi PC'lerinizi eşleştirin.

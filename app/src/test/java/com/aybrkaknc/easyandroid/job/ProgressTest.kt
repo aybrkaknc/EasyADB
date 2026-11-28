@@ -60,6 +60,11 @@ class ProgressTest {
         assertEquals(Outcome.WARNING, outcomeOf(false, listOf(result(ResultKind.OK), result(ResultKind.WARNING))))
         assertEquals(Outcome.INCOMPLETE, outcomeOf(false, listOf(result(ResultKind.WARNING), result(ResultKind.FAILED))))
         assertEquals(Outcome.CANCELLED, outcomeOf(true, listOf(result(ResultKind.FAILED))))
+        val left = JobResult("left", ResultKind.WARNING, emptyList(), skipped = true)
+        assertEquals(Outcome.SKIPPED, outcomeOf(false, listOf(left)))
+        assertEquals(Outcome.WARNING, outcomeOf(false, listOf(left, result(ResultKind.OK))))
+        assertEquals(false, isProblem(false, listOf(left, result(ResultKind.OK))))
+        assertEquals(true, isProblem(false, listOf(left, result(ResultKind.WARNING))))
     }
 
     @Test

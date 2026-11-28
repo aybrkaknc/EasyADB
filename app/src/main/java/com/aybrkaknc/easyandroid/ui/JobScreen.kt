@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aybrkaknc.easyandroid.R
+import com.aybrkaknc.easyandroid.core.Stage
 import com.aybrkaknc.easyandroid.job.ItemInfo
 import com.aybrkaknc.easyandroid.job.JobKind
 import com.aybrkaknc.easyandroid.job.JobResult
@@ -80,7 +81,25 @@ private fun androidx.compose.foundation.layout.ColumnScope.Running(job: JobState
         // The newest first, so that what just happened is seen without scrolling.
         items(job.results.asReversed()) { ResultLine(row(it)) }
     }
-    CancelButton(job)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        CancelButton(job, Modifier.weight(1f))
+        SkipButton(job, Modifier.weight(1f))
+    }
+}
+
+/** Leaves the app that is being backed up out; the rest of the job goes on. */
+@Composable
+private fun SkipButton(job: JobState, modifier: Modifier) {
+    if (jobKind(job.title) != JobKind.BACKUP || job.info.packageName == null) return
+    // A PC says only while it works that it can skip, so the button waits for that.
+    val waiting = job.info.remote && (job.stage == Stage.WAITING || job.stage == Stage.QUEUED)
+    if (!job.skippable && !waiting) return
+    OutlinedButton(
+        { Jobs.skip(job.index) }, modifier,
+        enabled = job.skippable && !job.skipping && !job.cancelling,
+    ) {
+        if (job.skipping) CircularProgressIndicator() else Text(stringResource(R.string.skip_this))
+    }
 }
 
 @Composable
@@ -88,7 +107,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.Ended(job: JobState) 
     val context = LocalContext.current
     val color = when (outcomeOf(job.cancelled, job.results)) {
         Outcome.DONE -> MaterialTheme.colorScheme.primary
-        Outcome.WARNING -> MaterialTheme.colorScheme.tertiary
+        Outcome.WARNING, Outcome.SKIPPED -> MaterialTheme.colorScheme.tertiary
         Outcome.INCOMPLETE -> MaterialTheme.colorScheme.error
         Outcome.CANCELLED -> MaterialTheme.colorScheme.onSurface
     }
@@ -103,7 +122,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.Ended(job: JobState) 
     }
     Hint(stringResource(R.string.job_took, clock(job.seconds)))
     if (job.retryable) {
-        OutlinedButton({ Jobs.retry() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.job_retry)) }
+        val label = if (job.results.any { it.skipped }) R.string.job_retry_rest else R.string.job_retry
+        OutlinedButton({ Jobs.retry() }, Modifier.fillMaxWidth()) { Text(stringResource(label)) }
     }
     Button({ Jobs.dismiss() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.close)) }
 }
@@ -111,7 +131,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.Ended(job: JobState) 
 @Composable
 internal fun row(result: JobResult): ResultRow {
     val context = LocalContext.current
-    return ResultRow(result.name, result.kind, result.lines.map { it.resolve(context) }, result.notTried)
+    return ResultRow(result.name, result.kind, result.lines.map { it.resolve(context) }, result.notTried, result.skipped)
 }
 
 /** The second and third headings: what the page is about, and where it goes or comes from. */
@@ -187,7 +207,7 @@ internal fun clock(seconds: Long): String {
 }
 
 @Composable
-private fun CancelButton(job: JobState) {
+private fun CancelButton(job: JobState, modifier: Modifier) {
     // A backup or a restore that is cut off does harm, so cancelling one is asked about first.
     var asking by remember { mutableStateOf(false) }
     val question = when (jobKind(job.title)) {
@@ -197,7 +217,7 @@ private fun CancelButton(job: JobState) {
     }
     OutlinedButton(
         { if (question == null) Jobs.cancel() else asking = true },
-        Modifier.fillMaxWidth(), enabled = !job.cancelling,
+        modifier, enabled = !job.cancelling,
     ) {
         if (job.cancelling) CircularProgressIndicator() else Text(stringResource(R.string.cancel))
     }

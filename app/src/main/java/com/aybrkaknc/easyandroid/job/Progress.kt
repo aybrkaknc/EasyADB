@@ -16,6 +16,8 @@ data class ItemInfo(
     val remote: Boolean = false,
     /** The folder that incoming files go to. */
     val folder: String? = null,
+    /** True when the item can be left out from the start. A PC says so only while it works. */
+    val skippable: Boolean = false,
 )
 
 enum class StepState { DONE, RUNNING, WAITING, ABSENT }
@@ -70,14 +72,20 @@ data class Lane(
 fun nextLane(previous: Lane?, done: Long, total: Long, now: Long): Lane =
     previous?.next(done, total, now) ?: Lane(done, total, 0.0, now, done)
 
-enum class Outcome { DONE, WARNING, INCOMPLETE, CANCELLED }
+/** `SKIPPED`: the user left everything out, so nothing was made. */
+enum class Outcome { DONE, WARNING, INCOMPLETE, CANCELLED, SKIPPED }
 
 fun outcomeOf(cancelled: Boolean, results: List<JobResult>): Outcome = when {
     cancelled -> Outcome.CANCELLED
+    results.isNotEmpty() && results.all { it.skipped } -> Outcome.SKIPPED
     results.any { it.kind == ResultKind.FAILED } -> Outcome.INCOMPLETE
     results.any { it.kind == ResultKind.WARNING } -> Outcome.WARNING
     else -> Outcome.DONE
 }
+
+/** Whether the end of a job is bad news. What the user left out is not. */
+fun isProblem(cancelled: Boolean, results: List<JobResult>): Boolean =
+    !cancelled && results.any { it.kind == ResultKind.FAILED || (it.kind == ResultKind.WARNING && !it.skipped) }
 
 class Arranged<T>(val problems: List<T>, val notTried: List<T>, val fine: List<T>)
 

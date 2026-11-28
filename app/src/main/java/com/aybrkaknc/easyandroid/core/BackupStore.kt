@@ -28,14 +28,22 @@ const val DEFAULT_ROOT = "/storage/emulated/0/EasyAndroid/Backups"
 class BackupStore(private val shell: Root, root: String) {
     val root = Sh.checkPath(root)
 
-    fun dir(id: String) = root + "/" + Sh.checkName(id)
+    fun dir(id: String) = root + "/" + Sh.checkId(id)
+
+    /** [id], or with a number added to its name when that is taken. */
+    fun freeId(id: String): String {
+        var free = id
+        var n = 2
+        while (shell.run("[ -e ${Sh.quote(dir(free))} ]").ok) free = "$id (${n++})"
+        return free
+    }
 
     fun list(): StoredBackups {
         val script = """
             cd ${Sh.quote(root)} 2>/dev/null || exit 0
-            for f in *; do
+            for f in * */*; do
               case "${'$'}f" in
-                system_*.json) echo "$MARK S ${'$'}f";;
+                system_*.json|*/system.json) [ -f "${'$'}f" ] && echo "$MARK S ${'$'}f";;
                 *) if [ -f "${'$'}f/$FILES_MANIFEST" ]; then echo "$MARK F ${'$'}f"; cat "${'$'}f/$FILES_MANIFEST"; echo
                    elif [ -d "${'$'}f" ]; then echo "$MARK D ${'$'}f"; cat "${'$'}f/$MANIFEST" 2>/dev/null; echo; fi;;
               esac
@@ -48,23 +56,24 @@ class BackupStore(private val shell: Root, root: String) {
         val fileSets = ArrayList<StoredFileSet>()
         for (block in "\n$out".split("\n$MARK ").drop(1)) {
             val name = block.substringBefore('\n').drop(2)
-            if (runCatching { Sh.checkName(name) }.isFailure) continue
+            if (runCatching { Sh.checkId(name) }.isFailure) continue
             if (block.startsWith("S ")) {
                 system += name
                 continue
             }
             if (block.startsWith("F ")) {
                 val set = runCatching { FileSet.parse(block.substringAfter('\n', "")) }.getOrNull()
-                if (set != null) fileSets += StoredFileSet(name, set) else if (FOLDER.containsMatchIn(name)) broken += name
+                if (set != null) fileSets += StoredFileSet(name, set) else if (looksLikeBackup(name)) broken += name
                 continue
             }
             val manifest = runCatching { Manifest.parse(block.substringAfter('\n', "")) }.getOrNull()
             if (manifest != null) backups += StoredBackup(name, manifest)
-            else if (FOLDER.containsMatchIn(name)) broken += name
+            else if (looksLikeBackup(name)) broken += name
         }
         backups.sortByDescending { parseTimestamp(it.manifest.createdAt)?.toInstant()?.toEpochMilli() ?: 0 }
         fileSets.sortByDescending { parseTimestamp(it.set.createdAt)?.toInstant()?.toEpochMilli() ?: 0 }
-        return StoredBackups(backups, broken, system.sortedDescending(), fileSets)
+        // By the time in the name, which both kinds of names carry as digits.
+        return StoredBackups(backups, broken, system.sortedByDescending { it.filter(Char::isDigit) }, fileSets)
     }
 
     fun readFileSet(id: String): FileSet {
@@ -93,6 +102,8 @@ class BackupStore(private val shell: Root, root: String) {
     /** Deletes one backup folder or snapshot file. Callers must have asked the user first. */
     fun delete(id: String) {
         shell.run("rm -rf ${Sh.quote(dir(id))}").orThrow()
+        // The folder of the operation goes with its last backup; rmdir keeps one that is not empty.
+        if ('/' in id) shell.run("rmdir ${Sh.quote(dir(id.substringBefore('/')))} 2>/dev/null")
     }
 
     /** Free bytes where backups are stored. */
@@ -104,6 +115,11 @@ class BackupStore(private val shell: Root, root: String) {
     companion object {
         private const val MARK = "@@EA"
         private val FOLDER = Regex("_\\d{8}-\\d{6}(-\\d+)?$")
+        private val BATCH = Regex("\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d( \\(\\d+\\))?")
+
+        /** A folder without a manifest that a backup left behind, and not any other folder. */
+        private fun looksLikeBackup(id: String) =
+            if ('/' in id) BATCH.matches(id.substringBefore('/')) else FOLDER.containsMatchIn(id)
 
         /** `Filesystem 1K-blocks Used Available Use% Mounted`; counted around the percentage column. */
         fun parseDf(line: String): Long? {

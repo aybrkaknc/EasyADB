@@ -53,6 +53,8 @@ class BackupEngine(
         device: DeviceSnapshot,
         task: Task,
         now: OffsetDateTime = OffsetDateTime.now(),
+        /** The folder of the operation, shared by the apps of one backup. */
+        batch: String = batchName(now),
     ): BackupOutcome {
         Sh.checkPackage(packageName)
         task.progress(Stage.PREPARE)
@@ -66,9 +68,8 @@ class BackupEngine(
         val dump = shell.run("dumpsys package $packageName").out
         val appOps = Parsers.appOps(shell.run("cmd appops get --user 0 $packageName").out)
         val exempt = packageName in Parsers.batteryExempt(shell.run("dumpsys deviceidle whitelist").out)
-        val id = folderName(packageName, now)
+        val id = store.freeId("$batch/${entryName(packageName, label)}")
         val dir = store.dir(id)
-        if (exists(dir)) throw AppException(ErrorCode.INVALID_INPUT, id)
         if (options.data || options.externalData) shell.stopUnlessSystem(packageName)
 
         try {
@@ -107,7 +108,7 @@ class BackupEngine(
                     if (saved.size == 0L) throw AppException(ErrorCode.COMMAND_FAILED, stored)
                     stored to saved
                 } catch (e: Exception) {
-                    if (e is AppException && e.code == ErrorCode.CANCELLED) throw e
+                    if (e is AppException && e.code in STOPPED_BY_USER) throw e
                     shell.run("rm -f ${q("$dir/$stored")}")
                     notes += NoteDetail(note, e.message.orEmpty())
                     null
@@ -170,7 +171,7 @@ class BackupEngine(
                 val saved = save("cat ${q(path)}", "obb/$name")
                 BackupFile(FileKind.OBB, "obb/$name", name, saved.size, saved.sha256)
             } catch (e: AppException) {
-                if (e.code == ErrorCode.CANCELLED) throw e
+                if (e.code in STOPPED_BY_USER) throw e
                 notes += NoteDetail(Note.OBB_FAILED, e.detail)
                 null
             }
@@ -179,6 +180,8 @@ class BackupEngine(
 
     private companion object {
         const val RESERVE = 512L * 1024 * 1024
+        /** These end the whole app backup, not just the part that was running. */
+        val STOPPED_BY_USER = setOf(ErrorCode.CANCELLED, ErrorCode.SKIPPED)
     }
 }
 

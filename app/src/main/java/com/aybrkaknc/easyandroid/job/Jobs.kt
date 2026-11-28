@@ -36,6 +36,8 @@ data class JobResult(
     val kind: ResultKind,
     val lines: List<UiText>,
     val notTried: Boolean = false,
+    /** The user left it out. */
+    val skipped: Boolean = false,
 )
 
 data class JobState(
@@ -66,6 +68,10 @@ data class JobState(
     val hidden: Boolean = false,
     /** Cancelling an incoming transfer is being asked about. */
     val askingCancel: Boolean = false,
+    /** The current item can be left out. */
+    val skippable: Boolean = false,
+    /** Leaving the current item out was asked for. */
+    val skipping: Boolean = false,
 )
 
 /** Runs one job at a time. A failing item never stops the rest; everything is reported at the end. */
@@ -76,6 +82,10 @@ object Jobs {
 
     @Volatile
     private var cancelled = false
+
+    /** The current item is to be left out. */
+    @Volatile
+    private var skipped = false
 
     @Volatile
     private var again: (() -> Unit)? = null
@@ -101,7 +111,9 @@ object Jobs {
         cancelled = false
         again = null
         val startedAt = SystemClock.elapsedRealtime()
-        flow.value = JobState(title, items.size, info = info(items.first()), startedAt = startedAt)
+        skipped = false
+        val first = info(items.first())
+        flow.value = JobState(title, items.size, info = first, startedAt = startedAt, skippable = first.skippable)
         runCatching { ContextCompat.startForegroundService(app, Intent(app, JobService::class.java)) }
         scope.launch {
             val lock = app.getSystemService(PowerManager::class.java)
@@ -119,10 +131,12 @@ object Jobs {
                     val label = name(item)
                     var stop = false
                     val about = info(item)
+                    skipped = false
                     flow.update {
                         it?.copy(
                             index = index, item = label, stage = Stage.PREPARE, done = 0, size = 0,
                             info = about, seen = if (about.remote) null else emptySet(), lane = it.lane?.restart(),
+                            skippable = about.skippable, skipping = false,
                         )
                     }
                     val result = try {
@@ -135,7 +149,11 @@ object Jobs {
                             break
                         }
                         stop = e is AppException && e.code in STOPS
-                        JobResult(label, ResultKind.FAILED, listOf(errorText(e)))
+                        if (e is AppException && e.code == ErrorCode.SKIPPED) {
+                            JobResult(label, ResultKind.WARNING, listOf(UiText(R.string.result_skipped)), skipped = true)
+                        } else {
+                            JobResult(label, ResultKind.FAILED, listOf(errorText(e)))
+                        }
                     }
                     flow.update { it?.copy(results = it.results + result) }
                     if (stop) {
@@ -147,7 +165,7 @@ object Jobs {
                 if (lock.isHeld) lock.release()
                 // The results are in the order of the items, so a place in one is a place in the other.
                 val left = flow.value?.results.orEmpty().withIndex()
-                    .filter { it.value.kind == ResultKind.FAILED }.map { items[it.index] }
+                    .filter { it.value.kind == ResultKind.FAILED || it.value.skipped }.map { items[it.index] }
                 if (retry != null && left.isNotEmpty()) again = { retry(left) }
                 val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000
                 flow.update {
@@ -181,6 +199,8 @@ object Jobs {
                 }
             },
             onSeen = { stages -> flow.update { it?.copy(seen = stages) } },
+            isSkipped = { skipped },
+            onSkippable = { yes -> flow.update { it?.copy(skippable = yes) } },
         )
     }
 
@@ -194,6 +214,14 @@ object Jobs {
     fun cancel() {
         cancelled = true
         flow.update { it?.copy(cancelling = true, askingCancel = false) }
+    }
+
+    /** Leaves out the item at [index], if it is still the one that runs. */
+    fun skip(index: Int) {
+        val now = flow.value ?: return
+        if (now.finished || now.cancelling || !now.skippable || now.index != index) return
+        skipped = true
+        flow.update { it?.copy(skipping = true) }
     }
 
     fun hide() {
@@ -244,6 +272,7 @@ fun errorText(error: Throwable): UiText {
         ErrorCode.INSTALL_FAILED -> R.string.err_install_failed
         ErrorCode.PROTECTED -> R.string.err_protected
         ErrorCode.CANCELLED -> R.string.err_cancelled
+        ErrorCode.SKIPPED -> R.string.result_skipped
         ErrorCode.UNSUPPORTED -> R.string.err_unsupported
         ErrorCode.PC_MISSING -> R.string.err_pc_missing
         ErrorCode.PC_LOST -> R.string.err_pc_lost

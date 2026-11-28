@@ -264,7 +264,7 @@ private fun AppBackups(model: MainViewModel, request: BackupsRequest?, onRequest
                 if (list.systemSnapshots.isNotEmpty()) {
                     item(key = "system-header") { SettingsHeader(stringResource(R.string.system_saved)) }
                     items(list.systemSnapshots, key = { it }) { name ->
-                        SettingRow(name) {
+                        SettingRow(name.removeSuffix("/system.json")) {
                             Row {
                                 TextButton({
                                     systemLoading = true
@@ -287,7 +287,7 @@ private fun AppBackups(model: MainViewModel, request: BackupsRequest?, onRequest
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ choosing = true }, Modifier.weight(1f)) { Text(stringResource(R.string.restore_count, chosen.size)) }
                 if (chosen.size == 1) {
-                    OutlinedButton({ export.launch(chosen[0].id + ".easybckp") }) { Text(stringResource(R.string.export)) }
+                    OutlinedButton({ export.launch(chosen[0].id.substringAfterLast('/') + ".easybckp") }) { Text(stringResource(R.string.export)) }
                 }
                 OutlinedButton({ deleting = chosen.map { it.id } }) { Text(stringResource(R.string.delete)) }
             }

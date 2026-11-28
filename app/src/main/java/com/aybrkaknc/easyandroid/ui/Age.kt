@@ -1,5 +1,6 @@
 package com.aybrkaknc.easyandroid.ui
 
+import com.aybrkaknc.easyandroid.core.BATCH_PATTERN
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -33,8 +34,13 @@ fun isStale(then: Instant, now: Instant = Instant.now()): Boolean = Duration.bet
 private val SYSTEM_NAME = Regex("system_(\\d{8}-\\d{6})(-\\d+)?\\.json")
 private val SYSTEM_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
 
+private val BATCH_NAME = Regex("(\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d)( \\(\\d+\\))?/system\\.json")
+private val BATCH_TIME = DateTimeFormatter.ofPattern(BATCH_PATTERN)
+
 /** The time in the name of a system backup file, so that the files do not have to be opened. */
 fun systemBackupTime(name: String, zone: ZoneId = ZoneId.systemDefault()): Instant? {
-    val text = SYSTEM_NAME.matchEntire(name)?.groupValues?.get(1) ?: return null
-    return runCatching { LocalDateTime.parse(text, SYSTEM_TIME).atZone(zone).toInstant() }.getOrNull()
+    val batch = BATCH_NAME.matchEntire(name)?.groupValues?.get(1)
+    val text = batch ?: SYSTEM_NAME.matchEntire(name)?.groupValues?.get(1) ?: return null
+    val format = if (batch != null) BATCH_TIME else SYSTEM_TIME
+    return runCatching { LocalDateTime.parse(text, format).atZone(zone).toInstant() }.getOrNull()
 }

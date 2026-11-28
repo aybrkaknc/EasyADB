@@ -39,6 +39,7 @@ EasyAndroid backs up, restores and debloats apps on a rooted Android phone, with
 
 * **Back up apps** opens the app list with nothing ticked. Tick the apps you want, or use the select-all button to tick every app except the ones the phone cannot do without (System UI, Settings, Shell, EasyAndroid itself and packages the UAD-NG list marks as unsafe). Choose what to include in the dialog: Data, External data (`Android/data`), OBB and compression. The APK is always included. The dialog tells you how many system apps are included. Data is only consistent when an app is closed, so the selected apps are closed while they are backed up.
 * The **Apps** sheet also has **Back up pending apps**, **updated apps** and **Refresh existing backups**, which pick the apps for you: apps without a backup, apps whose installed version is newer than their backup, and apps that already have a backup.
+* Every backup operation has a folder of its own, named after its date and time, with one folder for each app inside (`com.whatsapp - WhatsApp`). A new backup never overwrites an older one. EasyADB uses the same layout.
 * Every file is stored with a SHA-256 checksum and the manifest is written last, so a backup that was cut short is marked as incomplete.
 
 ## Restore apps
@@ -93,6 +94,8 @@ This needs EasyADB open on a PC that is connected to the phone with adb (USB or 
 * Apps are sent to the PC as they are read and take no space on the phone. zstd compression is not available for the PC.
 * Folders go **Straight to the PC** or are made on the phone first, which needs as much free space as the folders. Messages, call logs, wallpapers and system settings are always made on the phone first and copied afterwards.
 * When the PC has checked its copy, the app asks whether to delete the copy on the phone. Nothing is deleted without your answer.
+* While an app is backed up, **Skip this** next to **Cancel** leaves that app out and goes on with the next one. What was copied of it is deleted, without a question. Apps that have not started cannot be skipped. The result lists them as skipped, **Try again** takes them too, and a job in which everything was skipped ends with **No backup was made**. When the backup goes to the PC, the button is there on both sides and needs an up-to-date EasyADB.
+* A backup of apps or folders that is started on the PC shows the same job page here, without a question: how far it is, **Cancel** and, for apps, **Skip this**. It is not brought to the front; the notification opens it. This needs EasyAndroid with root and the shell allowed root.
 * Apps that the PC holds count as saved for **Back up pending apps** and **Back up updated apps**.
 * From the PC, the **Phone data** tab of EasyADB asks this phone for messages, call logs, wallpapers and system settings and copies them over. The phone asks first, with a notification and in the app: **Reject**, **This time only** or **Trust this PC**. Without an answer within 2 minutes nothing starts. Trusted PCs are listed in Settings under **Trusted PCs**. This question only covers what EasyAndroid does; a PC that has root through adb can also read the phone by itself. If notifications are off, EasyADB opens EasyAndroid on the phone.
 * Giving root to the shell lets every PC that is paired with the phone run root commands on it. Pair only PCs you own.

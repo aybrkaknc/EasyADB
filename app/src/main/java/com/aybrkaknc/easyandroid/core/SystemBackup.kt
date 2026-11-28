@@ -68,7 +68,12 @@ class SystemBackup(private val shell: Root, private val store: BackupStore) {
     }
 
     /** Writes the chosen [items] as a system backup file and returns its name. */
-    fun save(items: List<SystemItem>, device: DeviceSnapshot, now: OffsetDateTime = OffsetDateTime.now()): String {
+    fun save(
+        items: List<SystemItem>,
+        device: DeviceSnapshot,
+        now: OffsetDateTime = OffsetDateTime.now(),
+        batch: String = batchName(now),
+    ): String {
         store.ensureRoot()
         val settings = items.filterIsInstance<SystemItem.Setting>()
             .filter { it.namespace in NAMESPACES && isRestorable(it.key) }
@@ -85,7 +90,10 @@ class SystemBackup(private val shell: Root, private val store: BackupStore) {
             roles = roles,
             wifi = items.filterIsInstance<SystemItem.Wifi>().map { it.network },
         )
-        val name = folderName("system", now) + ".json"
+        var name = "$batch/system.json"
+        var n = 2
+        while (shell.run("[ -e ${Sh.quote(store.dir(name))} ]").ok) name = "$batch (${n++})/system.json"
+        shell.run("mkdir -p ${Sh.quote(store.dir(name.substringBefore('/')))}").orThrow()
         store.writeText(store.dir(name), snapshot.encode())
         return name
     }

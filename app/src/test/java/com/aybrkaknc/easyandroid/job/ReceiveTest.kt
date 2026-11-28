@@ -26,6 +26,18 @@ class ReceiveTest {
     }
 
     @Test
+    fun followsABackupThatThePcTakes() {
+        val progress = PcProgress("a", "running", index = 2, results = listOf("skipped", "warning"))
+        assertEquals(WatchStep.SKIPPED, watchStep(progress, 0))
+        assertEquals(WatchStep.WARNING, watchStep(progress, 1))
+        assertEquals(WatchStep.RUNNING, watchStep(progress, 2))
+        assertEquals(WatchStep.WAITING, watchStep(progress, 3))
+        assertEquals(WatchStep.WAITING, watchStep(null, 0))
+        assertEquals(WatchStep.CANCELLED, watchStep(progress.copy(state = "cancelled"), 2))
+        assertEquals(WatchStep.STOPPED, watchStep(progress.copy(state = "failed"), 2))
+    }
+
+    @Test
     fun readsWhatEasyAdbWrites() {
         val job = JSON.decodeFromString(
             PcJob.serializer(),

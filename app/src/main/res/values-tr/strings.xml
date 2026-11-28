@@ -421,4 +421,10 @@
     <string name="pc_ask_send_title">%1$s bu telefona dosya göndermek istiyor</string>
     <string name="pc_ask_send_text">%1$s klasörüne (%2$s):</string>
     <string name="pc_ask_send_more">ve %1$d tane daha</string>
+    <string name="skip_this">Bunu atla</string>
+    <string name="result_skipped">Atlandı.</string>
+    <string name="result_skipped_status">atlandı</string>
+    <string name="summary_skipped">%1$s, %2$d atlandı</string>
+    <string name="end_backup_skipped">Yedek alınmadı</string>
+    <string name="job_retry_rest">Eksikleri yeniden dene</string>
 </resources>

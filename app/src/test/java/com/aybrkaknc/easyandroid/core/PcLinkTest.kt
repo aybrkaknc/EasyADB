@@ -146,6 +146,17 @@ class PcLinkTest {
     }
 
     @Test
+    fun askingToSkipWaitsForThePcToLeaveTheAppOut() {
+        val box = Mailbox()
+        box.statuses += listOf(status("running", ",\"skippable\":true"), status("failed", ",\"error\":\"skipped\""))
+        val offered = ArrayList<Boolean>()
+        val task = Task(isSkipped = { true }, onSkippable = { offered += it })
+        failsWith(ErrorCode.SKIPPED) { PcLink(box, box::pause).send(request(), task) }
+        assertEquals(1, box.calls.count { "/skip.tmp" in it })
+        assertTrue(offered.first())
+    }
+
+    @Test
     fun waitingSaysWhatItIsFor() {
         val box = Mailbox()
         box.statuses += listOf(status("waiting", ",\"stage\":\"busy\""), status("waiting", ",\"stage\":\"approval\""), status("done"))
