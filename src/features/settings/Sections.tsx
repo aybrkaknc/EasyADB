@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getVersion } from "@tauri-apps/api/app";
 import { open } from "@tauri-apps/plugin-dialog";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { commands } from "../../bindings";
@@ -10,8 +10,10 @@ import { useFeedback } from "../../shared/hooks/useFeedback";
 import { type Settings, useSaveSettings, useSettings } from "../../shared/hooks/useSettings";
 import { Button } from "../../shared/ui/Button";
 import { FilterChips, Switch } from "../../shared/ui/Controls";
+import { InfoTip } from "../../shared/ui/InfoTip";
 import { Panel } from "../../shared/ui/Panel";
 import { SubHeading } from "../../shared/ui/SubHeading";
+import { AuthorizedComputers } from "../debugging/PhoneSettingsTab";
 import { SpeedTest } from "./SpeedTest";
 
 type Toggle = {
@@ -50,31 +52,34 @@ export function AppSection() {
   const { settings, update } = useUpdate();
   return (
     <Panel>
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 ">
         <span>{t("settings.language")}</span>
         <FilterChips
           value={settings.language ?? "system"}
           options={[
             { value: "system", label: t("settings.system") },
-            { value: "en", label: "English" },
-            { value: "tr", label: "Türkçe" },
+            { value: "en", label: "English", lang: "en" },
+            { value: "tr", label: "Türkçe", lang: "tr" },
           ]}
           onChange={(value) => update({ language: value === "system" ? null : value })}
         />
       </div>
+      <BackupFolder />
       <Toggles
         toggles={[
           ["closeToTray", "settings.closeToTray"],
           ["notifications", "settings.notifications"],
           ["sound", "settings.sound"],
           ["confirmDestructive", "settings.confirm"],
+          ["verifyHashOnRestore", "settings.verifyHash"],
         ]}
       />
     </Panel>
   );
 }
 
-export function BackupSection() {
+/** Where backups are kept: one row of the application settings. */
+function BackupFolder() {
   const { t } = useTranslation();
   const { settings, update } = useUpdate();
   const backupRoot = useQuery({
@@ -86,31 +91,32 @@ export function BackupSection() {
     if (dir) update({ backupDir: dir });
   };
   return (
-    <Panel>
-      <SubHeading level="section">{t("settings.backupDir")}</SubHeading>
-      <p className="mb-3 truncate text-xs text-white/80" title={backupRoot.data}>
+    <div className="flex items-center gap-3 py-1.5">
+      <span className="shrink-0">{t("settings.backupDir")}</span>
+      <span className="min-w-0 flex-1 truncate text-right text-white/80" title={backupRoot.data}>
         {backupRoot.data ?? "-"}
-      </p>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Button variant="ghost" onClick={() => void chooseBackupDir()}>
-          {t("settings.change")}
+      </span>
+      <Button variant="ghost" size="sm" onClick={() => void chooseBackupDir()}>
+        {t("settings.change")}
+      </Button>
+      {backupRoot.data && (
+        <Button variant="ghost" size="sm" onClick={() => void commands.revealPath(backupRoot.data)}>
+          <FolderOpen className="size-3.5" />
+          {t("common.openFolder")}
         </Button>
+      )}
+      <InfoTip text={t("settings.reset")}>
         <Button
           variant="ghost"
+          size="sm"
+          aria-label={t("settings.reset")}
           onClick={() => update({ backupDir: null })}
           disabled={!settings.backupDir}
         >
-          {t("settings.reset")}
+          <RotateCcw className="size-3.5" aria-hidden />
         </Button>
-        {backupRoot.data && (
-          <Button variant="ghost" onClick={() => void commands.revealPath(backupRoot.data)}>
-            <FolderOpen className="size-3.5" />
-            {t("common.openFolder")}
-          </Button>
-        )}
-      </div>
-      <Toggles toggles={[["verifyHashOnRestore", "settings.verifyHash"]]} />
-    </Panel>
+      </InfoTip>
+    </div>
   );
 }
 
@@ -126,7 +132,7 @@ function PhoneList({
   onAction: (serial: string) => void;
 }) {
   return (
-    <ul className="flex flex-col divide-y divide-white/5 text-xs">
+    <ul className="flex flex-col divide-y divide-white/5 ">
       {phones.map((serial) => (
         <li key={serial} className="flex items-center justify-between gap-3 py-1.5">
           <span className="truncate font-mono text-white/80">{name(serial)}</span>
@@ -173,8 +179,11 @@ export function PhonesSection() {
       .catch(feedback.failure);
   };
   return (
+    <>
     <Panel>
-      <SubHeading level="section">{t("settings.trusted.title")}</SubHeading>
+      <SubHeading level="section">
+        <InfoTip text={t("settings.trusted.hint")}>{t("settings.trusted.title")}</InfoTip>
+      </SubHeading>
       {trusted.data?.length ? (
         <PhoneList
           phones={trusted.data}
@@ -183,9 +192,8 @@ export function PhonesSection() {
           onAction={forget}
         />
       ) : (
-        <p className="text-xs text-white/50">{t("settings.trusted.empty")}</p>
+        <p className="text-white/50">{t("settings.trusted.empty")}</p>
       )}
-      <p className="mt-3 text-[11px] text-white/40">{t("settings.trusted.hint")}</p>
       {never.data && never.data.length > 0 && (
         <>
           <div className="mt-4">
@@ -200,16 +208,25 @@ export function PhonesSection() {
         </>
       )}
     </Panel>
+    <AuthorizedComputers />
+    </>
   );
 }
 
-export function ConnectionSection() {
+/** Connects the paired phones once they show up on the network. Shown with the wireless tools. */
+export function AutoConnect() {
   return (
     <Panel>
       <Toggles toggles={[["autoConnect", "settings.autoConnect"]]} />
-      <div className="mt-3 border-t border-white/5 pt-3">
-        <SpeedTest />
-      </div>
+    </Panel>
+  );
+}
+
+/** The transfer speed test, between this PC and the phone. */
+export function SpeedSection() {
+  return (
+    <Panel>
+      <SpeedTest />
     </Panel>
   );
 }
@@ -236,7 +253,7 @@ export function AboutSection() {
   const version = useQuery({ queryKey: ["version"], queryFn: getVersion, staleTime: Infinity });
   return (
     <Panel>
-      <div className="flex flex-col gap-1.5 text-xs text-white/80">
+      <div className="flex flex-col gap-1.5  text-white/80">
         <p className="text-neon">{t("settings.about.version", { version: version.data ?? "-" })}</p>
         <p>{t("settings.about.license")}</p>
         <p>{t("settings.about.credits")}</p>

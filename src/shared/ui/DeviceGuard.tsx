@@ -21,7 +21,7 @@ function Guide({ icon: Icon, guide, steps }: { icon: LucideIcon; guide: string; 
           <Icon className="size-8 text-warn" aria-hidden />
           <SubHeading>{t(`guide.${guide}.title`)}</SubHeading>
         </div>
-        <ol className="flex list-decimal flex-col gap-3 pl-5 text-sm text-white/80">
+        <ol className="flex list-decimal flex-col gap-3 pl-5  text-white/80">
           {Array.from({ length: steps }, (_, i) => (
             <li key={i}>{t(`guide.${guide}.step${i + 1}`)}</li>
           ))}
@@ -63,7 +63,7 @@ export function DeviceGuard({
   if (!allow.includes(selected.state)) {
     return (
       <div className="flex h-full w-full items-center justify-center p-6">
-        <p className="max-w-2xl text-sm">
+        <p className="max-w-2xl ">
           {t("guide.wrongMode", { state: t(`devices.state.${selected.state}`) })}
         </p>
       </div>

@@ -188,6 +188,9 @@ const handlers: Record<string, (args: Args) => unknown> = {
   revoke_authorizations: () => null,
   get_adb_info: () => ({ version: "37.0.3", path: "C:\\adb.exe", mdns: true }),
   check_device_root: () => scenario !== "noroot",
+  restart_system_ui: () => null,
+  skip_task_item: () => true,
+  load_app_icons: () => [],
   list_phone_backups: () =>
     scenario === "phonebackups"
       ? [

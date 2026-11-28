@@ -8,7 +8,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        "w-full border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white outline-none placeholder:text-white/30 focus:border-neon/60",
+        "w-full border border-white/15 bg-black/60 px-3 py-2 font-mono  text-white outline-none placeholder:text-white/30 focus:border-neon/60",
         className,
       )}
       {...props}
@@ -37,7 +37,7 @@ export function Checkbox({
   disabled?: boolean;
 }) {
   return (
-    <label className={cn("inline-flex items-center gap-2 text-xs", disabled && "opacity-40")}>
+    <label className={cn("inline-flex items-center gap-2 ", disabled && "opacity-40")}>
       <RCheckbox.Root
         checked={checked}
         disabled={disabled}
@@ -64,7 +64,7 @@ export function Switch({
   label: ReactNode;
 }) {
   return (
-    <label className="flex items-center justify-between gap-4 py-1.5 text-xs">
+    <label className="flex items-center justify-between gap-4 py-1.5 ">
       <span>{label}</span>
       <RSwitch.Root
         checked={checked}
@@ -87,7 +87,7 @@ export function TabsList({ tabs }: { tabs: { value: string; label: string }[] })
         <RTabs.Trigger
           key={tab.value}
           value={tab.value}
-          className="border-b-2 border-transparent px-3 py-2 text-[11px] tracking-widest text-white/60 uppercase hover:text-white data-[state=active]:border-neon data-[state=active]:text-neon"
+          className="border-b-2 border-transparent px-3 py-2 text-[13px] tracking-widest text-white/60 uppercase hover:text-white data-[state=active]:border-neon data-[state=active]:text-neon"
         >
           {tab.label}
         </RTabs.Trigger>
@@ -100,10 +100,13 @@ export function FilterChips<T extends string>({
   value,
   options,
   onChange,
+  equal = false,
 }: {
   value: T;
-  options: { value: T; label: string; count?: number }[];
+  options: { value: T; label: string; count?: number; lang?: string }[];
   onChange: (value: T) => void;
+  /** Every chip gets the height of the others. */
+  equal?: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-1" role="radiogroup">
@@ -111,11 +114,13 @@ export function FilterChips<T extends string>({
         <button
           key={option.value}
           type="button"
+          lang={option.lang}
           role="radio"
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "border px-2.5 py-1 text-[11px] tracking-widest uppercase transition-colors",
+            "border px-2.5 py-1 text-[13px] tracking-widest uppercase transition-colors",
+            equal && "inline-flex h-8 items-center justify-center",
             value === option.value
               ? "border-neon bg-neon/15 text-neon"
               : "border-white/15 text-white/60 hover:text-white",

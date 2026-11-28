@@ -81,14 +81,14 @@ export function PhoneActions({ device }: { device: DeviceEntry }) {
         <Panel title={t("device.install.title")}>
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-xs text-white/70">{t("device.install.apkHint")}</p>
+              <p className="text-white/70">{t("device.install.apkHint")}</p>
               <Button onClick={() => void installApk()} disabled={!ready || task.running}>
                 <Package className="size-3.5" />
                 {t("device.install.apk")}
               </Button>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <p className="text-xs text-white/70">{t("device.install.sideloadHint")}</p>
+              <p className="text-white/70">{t("device.install.sideloadHint")}</p>
               <Button
                 onClick={() => void sideload()}
                 disabled={device.state !== "sideload" || task.running}

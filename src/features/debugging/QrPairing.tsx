@@ -83,7 +83,7 @@ export function QrPairing() {
 
   const name = arrived && (arrived.model ?? arrived.serial);
   return (
-    <div className="flex flex-col items-start gap-3 text-xs">
+    <div className="flex flex-col items-start gap-3 ">
       <p className="text-white/80">{t("debugging.qr.intro")}</p>
       <div className="bg-white p-3">
         {qr.data ? (

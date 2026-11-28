@@ -57,7 +57,7 @@ export function UsbTab({ onPairNeeded }: { onPairNeeded: () => void }) {
     });
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4 text-xs">
+    <div className="flex max-w-3xl flex-col gap-4 ">
       <Panel title={t("debugging.usb.cable")}>
         {usb ? (
           <p className="text-neon">

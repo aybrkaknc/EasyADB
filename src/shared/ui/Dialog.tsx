@@ -51,7 +51,7 @@ export function Dialog({
             {title}
           </RDialog.Title>
           <RDialog.Description asChild>
-            <div className={cn("flex flex-col gap-4 text-white/80", large ? "text-sm" : "text-xs")}>
+            <div className={cn("flex flex-col gap-4 text-white/80", large ? "" : "")}>
               {children}
             </div>
           </RDialog.Description>
@@ -90,7 +90,7 @@ export function ConfirmHost() {
         </>
       }
     >
-      <p className="text-sm whitespace-pre-wrap">{request?.message}</p>
+      <p className="whitespace-pre-wrap">{request?.message}</p>
     </Dialog>
   );
 }

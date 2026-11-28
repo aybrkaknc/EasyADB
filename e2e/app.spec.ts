@@ -93,7 +93,7 @@ test("does not offer app data without root", async ({ page }) => {
 test("offers app data when root is available", async ({ page }) => {
   await page.goto("/");
   await openModule(page, "Back up");
-  await expect(page.getByText("Root available: app data can be copied.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Root access available" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /^Data/ })).toBeEnabled();
 });
 
@@ -211,7 +211,7 @@ const argsOf = (page: Page, command: string) =>
 test("measures the speed of a connection", async ({ page }) => {
   await page.goto("/");
   await openModule(page, "Settings");
-  await page.getByRole("button", { name: "Connection", exact: true }).click();
+  await page.getByRole("button", { name: "Speed test", exact: true }).click();
   await page.getByRole("button", { name: "Start test" }).click();
   await expect(page.getByText("21.0 MB/s (168 Mbit/s)")).toBeVisible();
 });
@@ -219,18 +219,19 @@ test("measures the speed of a connection", async ({ page }) => {
 /** Opens the debugging tab of the settings. */
 const openDebugging = async (page: Page) => {
   await openModule(page, "Settings");
-  await page.getByRole("tab", { name: "Debugging" }).click();
+  await page.getByRole("button", { name: "Wireless", exact: true }).click();
 };
 
 const debugSection = (page: Page, name: string) =>
   page
-    .getByRole("navigation", { name: "Debugging sections" })
+    .getByRole("navigation", { name: "Settings sections" })
     .getByRole("button", { name, exact: true })
     .click();
 
 test("does not wait for a code while a phone is connected", async ({ page }) => {
   await page.goto("/?scenario=wireless");
   await openDebugging(page);
+  await page.getByRole("button", { name: "Show QR code" }).hover();
   await expect(page.getByText("Pixel 7 is already connected.", { exact: false })).toBeVisible();
   expect(await calls(page)).not.toContain("wireless_new_qr");
   await page.getByRole("button", { name: "Show QR code" }).click();
@@ -253,6 +254,7 @@ test("changes a setting of the phone and asks before revoking", async ({ page })
   expect(await argsOf(page, "set_debug_setting")).toEqual([
     { serial: "R58M123", setting: { kind: "stay_awake", value: true } },
   ]);
+  await page.getByRole("button", { name: "Trusted devices", exact: true }).click();
   await page.getByRole("button", { name: "Revoke all PC authorizations" }).click();
   await expect(page.getByRole("dialog")).toContainText("This cannot be undone.");
   expect(await calls(page)).not.toContain("revoke_authorizations");
@@ -261,8 +263,8 @@ test("changes a setting of the phone and asks before revoking", async ({ page })
 test("starts every visit at the first settings section", async ({ page }) => {
   await page.goto("/");
   await openModule(page, "Settings");
-  await page.getByRole("button", { name: "Backups", exact: true }).click();
-  await expect(page.getByText("Verify SHA-256", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Wireless", exact: true }).click();
+  await expect(page.getByText("Connect paired phones", { exact: false })).toBeVisible();
   await openModule(page, "Home");
   await openModule(page, "Settings");
   await expect(page.getByRole("button", { name: "Application" })).toHaveAttribute(
@@ -274,7 +276,7 @@ test("starts every visit at the first settings section", async ({ page }) => {
 test("turns automatic connection off", async ({ page }) => {
   await page.goto("/");
   await openModule(page, "Settings");
-  await page.getByRole("button", { name: "Connection", exact: true }).click();
+  await page.getByRole("button", { name: "Wireless", exact: true }).click();
   await page.getByRole("switch", { name: /Connect paired phones/ }).click();
   await expect
     .poll(() => argsOf(page, "save_settings"))
@@ -284,8 +286,8 @@ test("turns automatic connection off", async ({ page }) => {
 test("opens the debugging tab from the connection guide", async ({ page }) => {
   await page.goto("/?scenario=nodevice");
   await page.getByRole("button", { name: "Open debug connection" }).click();
-  await expect(page.getByRole("tab", { name: "Debugging" })).toHaveAttribute(
-    "aria-selected",
+  await expect(page.getByRole("button", { name: "Wireless", exact: true })).toHaveAttribute(
+    "aria-current",
     "true",
   );
 });
@@ -293,22 +295,23 @@ test("opens the debugging tab from the connection guide", async ({ page }) => {
 test("keeps the terminal while another tab is open", async ({ page }) => {
   await page.goto("/");
   await openModule(page, "Settings");
-  await page.getByRole("tab", { name: "Terminal" }).click();
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
   const input = page.getByRole("textbox", { name: /adb/ });
   await input.fill("adb devices");
-  await page.getByRole("tab", { name: "General" }).click();
-  await page.getByRole("tab", { name: "Terminal" }).click();
+  await page.getByRole("button", { name: "Application", exact: true }).click();
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
   await expect(input).toHaveValue("adb devices");
 });
 
 test("opens the tools inside the settings", async ({ page }) => {
   await page.goto("/");
   await openModule(page, "Settings");
-  await page.getByRole("tab", { name: "Logcat" }).click();
+  await page.getByRole("button", { name: "Logcat", exact: true }).click();
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
   await openModule(page, "Home");
   await openModule(page, "Settings");
-  await expect(page.getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Logcat", exact: true })).not.toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Start", exact: true })).not.toBeVisible();
 });
 
 test("opens and closes the module rail from the corner", async ({ page }) => {
@@ -324,7 +327,7 @@ test("opens and closes the module rail from the corner", async ({ page }) => {
 test("runs a terminal command typed on the prompt line", async ({ page }) => {
   await page.goto("/");
   await openModule(page, "Settings");
-  await page.getByRole("tab", { name: "Terminal" }).click();
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
   await page.getByRole("textbox", { name: /adb/ }).fill("devices");
   await page.keyboard.press("Enter");
   await expect(page.getByText("R58M123 $ devices")).toBeVisible();

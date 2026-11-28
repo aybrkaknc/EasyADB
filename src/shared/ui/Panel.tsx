@@ -29,7 +29,7 @@ export function Panel({
           (plain === "trail" ? (
             <SubHeading level="section">{title}</SubHeading>
           ) : (
-            <h3 className="mb-3 inline-block border-b-2 border-neon pb-1 text-[11px] tracking-widest text-neon uppercase">
+            <h3 className="mb-3 inline-block border-b-2 border-neon pb-1 text-base font-bold tracking-widest text-neon uppercase">
               {title}
             </h3>
           ))}
@@ -43,7 +43,7 @@ export function Panel({
       {(title || actions) && (
         <header className={cn("flex items-start justify-between gap-3", !title && "mb-3")}>
           {title && (
-            <h3 className="mb-3 inline-block border-b-2 border-neon pb-1 text-[11px] tracking-widest text-neon uppercase">
+            <h3 className="mb-3 inline-block border-b-2 border-neon pb-1 text-base font-bold tracking-widest text-neon uppercase">
               {title}
             </h3>
           )}
@@ -57,7 +57,7 @@ export function Panel({
 
 export function KeyValue({ rows }: { rows: [ReactNode, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-[minmax(110px,auto)_1fr] gap-x-4 gap-y-1.5 text-xs">
+    <dl className="grid grid-cols-[minmax(110px,auto)_1fr] gap-x-4 gap-y-1.5 ">
       {rows.map(([key, value], index) => (
         <div key={index} className="contents">
           <dt className="label self-center">{key}</dt>

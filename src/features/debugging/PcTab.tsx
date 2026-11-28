@@ -6,6 +6,7 @@ import { quiet } from "../../shared/hooks/quiet";
 import { useConfirm } from "../../shared/hooks/useConfirm";
 import { useFeedback } from "../../shared/hooks/useFeedback";
 import { Button } from "../../shared/ui/Button";
+import { InfoTip } from "../../shared/ui/InfoTip";
 import { KeyValue, Panel } from "../../shared/ui/Panel";
 import { useBusy, useRefresh } from "./shared";
 
@@ -35,7 +36,7 @@ export function PcTab() {
   };
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4 text-xs">
+    <div className="flex max-w-3xl flex-col gap-4 ">
       <Panel title="adb">
         <KeyValue
           rows={[
@@ -55,11 +56,12 @@ export function PcTab() {
           >
             {t("debugging.pc.reconnect")}
           </Button>
-          <Button variant="danger" disabled={busy} onClick={() => void restart()}>
-            {t("debugging.pc.restart")}
-          </Button>
+          <InfoTip text={t("debugging.pc.restartNote")}>
+            <Button variant="danger" disabled={busy} onClick={() => void restart()}>
+              {t("debugging.pc.restart")}
+            </Button>
+          </InfoTip>
         </div>
-        <p className="mt-2 text-white/50">{t("debugging.pc.restartNote")}</p>
       </Panel>
     </div>
   );

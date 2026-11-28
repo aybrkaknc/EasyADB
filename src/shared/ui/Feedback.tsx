@@ -34,7 +34,7 @@ function Amount({ lane }: { lane: Lane }) {
   const { t } = useTranslation();
   const left = secondsLeft(lane);
   return (
-    <p className="mt-1.5 flex justify-between gap-3 text-[11px] text-white/60 tabular-nums">
+    <p className="mt-1.5 flex justify-between gap-3 text-[13px] text-white/60 tabular-nums">
       <span>
         {formatBytes(lane.done)} / {formatBytes(lane.total)}
       </span>
@@ -67,7 +67,7 @@ export function TaskBar({
       aria-live="polite"
     >
       <div className="min-w-0 flex-1">
-        <div className="mb-1.5 flex justify-between gap-3 text-[11px]">
+        <div className="mb-1.5 flex justify-between gap-3 text-[13px]">
           <span className="truncate text-neon">
             {progress?.stage ? t(`task.stage.${progress.stage}`) : t("common.loading")}
             {progress?.item && <span className="ml-2 text-white/60">{progress.item}</span>}
@@ -97,7 +97,7 @@ export function EmptyState({ icon: Icon, text }: { icon: LucideIcon; text: strin
 
 export function Spinner({ label }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 text-xs text-neon" role="status">
+    <div className="flex items-center gap-2  text-neon" role="status">
       <span className="size-2 animate-ping bg-neon" />
       {label}
     </div>
@@ -119,7 +119,7 @@ export function Badge({
   children: string;
 }) {
   return (
-    <span className={cn("border px-1.5 py-px text-[11px] tracking-widest uppercase", BADGE[tone])}>
+    <span className={cn("border px-1.5 py-px text-[13px] tracking-widest uppercase", BADGE[tone])}>
       {children}
     </span>
   );
@@ -139,7 +139,7 @@ export function Toaster() {
           key={toast.id}
           role={toast.kind === "error" ? "alert" : "status"}
           className={cn(
-            "clip-corners-sm pointer-events-auto flex items-start gap-3 border bg-black/95 px-4 py-3 text-xs",
+            "clip-corners-sm pointer-events-auto flex items-start gap-3 border bg-black/95 px-4 py-3 ",
             toast.kind === "error" && "border-danger/60 text-danger",
             toast.kind === "warning" && "border-warn/60 text-warn",
             (toast.kind === "success" || toast.kind === "info") && "border-neon/50 text-neon",

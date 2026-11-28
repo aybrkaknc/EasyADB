@@ -95,7 +95,7 @@
 }
 
 @utility label {
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.25em;
   text-transform: uppercase;
   color: var(--color-muted);
