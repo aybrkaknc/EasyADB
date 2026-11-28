@@ -1,5 +1,6 @@
 //! Creates one backup folder for one package.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -88,7 +89,12 @@ fn tar_script(layer: Layer, package: &str, sockets: &str) -> String {
 
 pub struct Job<'a> {
     pub device: Device<'a>,
+    /// The folder of the operation, which the backup folder is made in.
     pub root: &'a Path,
+    /// The name of the app as the one who asked shows it, for a package without a known one.
+    pub label: Option<&'a str>,
+    /// The names the phone showed for its apps, by package.
+    pub names: &'a HashMap<String, String>,
     pub task: &'a TaskHandle,
     pub reporter: &'a Reporter,
     pub snapshot: &'a DeviceSnapshot,
@@ -174,9 +180,17 @@ pub fn create(job: &Job, package: &str, options: &BackupOptions) -> AppResult<Cr
         .is_ok_and(|out| appops::is_battery_exempt(&out, package));
 
     let now = chrono::Local::now();
-    let dir = job.root.join(manifest::folder_name(package, &now));
+    // The name the phone shows comes first; the bundled list only names what the phone did not send.
+    let label = job
+        .label
+        .map(String::from)
+        .or_else(|| job.names.get(package).cloned())
+        .or_else(|| packages::label_for(package));
+    let dir = manifest::free_path(job.root, &manifest::entry_name(package, label.as_deref()));
     fs::create_dir_all(dir.join("apk"))?;
     let result = fill(job, package, options, &apks, &dir).and_then(|filled| {
+        // The last moment at which the app can still be left out.
+        job.task.check()?;
         let Filled {
             files,
             extras,
@@ -187,7 +201,7 @@ pub fn create(job: &Job, package: &str, options: &BackupOptions) -> AppResult<Cr
             format_version: manifest::FORMAT_VERSION,
             app_version: env!("CARGO_PKG_VERSION").into(),
             package: package.into(),
-            label: packages::label_for(package),
+            label,
             version_name: version_name(&dump),
             created_at: now.to_rfc3339(),
             device: job.snapshot.clone(),
@@ -207,6 +221,8 @@ pub fn create(job: &Job, package: &str, options: &BackupOptions) -> AppResult<Cr
         }),
         Err(err) => {
             let _ = fs::remove_dir_all(&dir);
+            // Nothing else of this operation may be there yet.
+            let _ = fs::remove_dir(job.root);
             Err(err)
         }
     }
@@ -281,6 +297,12 @@ fn fill(
                 ErrorCode::AdbFailed,
                 format!("empty APK: {remote}"),
             ));
+        }
+        // The first APK is the base one, which carries the launcher icon.
+        if files.is_empty() {
+            if let Some(png) = super::icon::from_apk(&dir.join(&apk.stored)) {
+                let _ = fs::write(dir.join(super::icon::FILE), png);
+            }
         }
         files.push(apk);
     }
@@ -358,7 +380,9 @@ fn fill(
             );
             let file = match pulled {
                 Ok(file) if file.size > 0 => file,
-                Err(err) if err.code == ErrorCode::Cancelled => return Err(err),
+                Err(err) if matches!(err.code, ErrorCode::Cancelled | ErrorCode::Skipped) => {
+                    return Err(err);
+                }
                 // Unreadable or cut off: keep the app, drop this archive and say so.
                 other => {
                     ensure_connected(job.device)?;

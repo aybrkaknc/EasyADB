@@ -20,6 +20,8 @@ pub enum ErrorCode {
     PairFailed,
     ConnectFailed,
     Cancelled,
+    /// The user left this item of a job out.
+    Skipped,
     NotFound,
     /// Not enough free space on the PC.
     NoSpace,

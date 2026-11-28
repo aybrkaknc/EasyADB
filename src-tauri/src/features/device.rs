@@ -190,6 +190,19 @@ pub async fn check_device_root(state: State<'_, AppState>, serial: String) -> Ap
     blocking(move || Ok(check_root(Device::new(&*runner, &serial)))).await
 }
 
+/// Restarts the Android UI (status bar, navigation) without rebooting the phone.
+#[tauri::command]
+#[specta::specta]
+pub async fn restart_system_ui(state: State<'_, AppState>, serial: String) -> AppResult<()> {
+    let runner = state.runner()?;
+    blocking(move || {
+        Device::new(&*runner, &serial)
+            .shell(&["am", "force-stop", "com.android.systemui"])
+            .map(|_| ())
+    })
+    .await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn reboot_device(

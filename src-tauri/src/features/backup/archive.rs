@@ -64,12 +64,9 @@ pub fn import(src: &Path, root: &Path) -> AppResult<PathBuf> {
     }
     let top = top.ok_or_else(|| AppError::new(ErrorCode::BackupInvalid, "empty archive"))?;
 
-    let mut target = root.join(&top);
-    let mut n = 1;
-    while target.exists() {
-        target = root.join(format!("{top}-{n}"));
-        n += 1;
-    }
+    // An import is an operation of its own.
+    let batch = root.join(manifest::batch_name(&chrono::Local::now()));
+    let target = manifest::free_path(&batch, &top);
     let result = (|| -> AppResult<()> {
         for i in 0..archive.len() {
             let mut entry = archive.by_index(i).map_err(zip_err)?;
@@ -91,6 +88,7 @@ pub fn import(src: &Path, root: &Path) -> AppResult<PathBuf> {
         Ok(()) => Ok(target),
         Err(err) => {
             let _ = fs::remove_dir_all(&target);
+            manifest::prune(root, &target);
             Err(err)
         }
     }
@@ -134,6 +132,6 @@ mod tests {
             import(&file, &root).unwrap_err().code,
             ErrorCode::BackupInvalid
         );
-        assert!(!root.join("x").exists());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
     }
 }

@@ -448,6 +448,198 @@ impl Receiving {
     }
 }
 
+/// How far a backup of this PC is, as the page on the phone shows it.
+#[derive(Default)]
+pub struct Board {
+    /// The packages or folders of the job, as progress names them.
+    items: Vec<String>,
+    at: Mutex<Shown>,
+}
+
+#[derive(Debug, Default, Clone)]
+struct Shown {
+    stage: String,
+    done: u64,
+    total: u64,
+    /// How the items that are over ended: `done`, `warning`, `failed` or `skipped`.
+    results: Vec<&'static str>,
+}
+
+impl Board {
+    pub fn new(items: Vec<String>) -> Self {
+        Self {
+            items,
+            at: Mutex::default(),
+        }
+    }
+
+    /// Takes one progress report. Items before the one it names that have no result went well.
+    pub fn progress(&self, stage: &str, item: &str, done: f64, total: f64) {
+        let Some(index) = self.items.iter().position(|i| i == item) else {
+            return;
+        };
+        let mut at = self.at.lock().unwrap();
+        if index < at.results.len() {
+            return;
+        }
+        at.results.resize(index, "done");
+        at.stage = stage.to_string();
+        at.done = done as u64;
+        at.total = total as u64;
+    }
+
+    /// The item that runs is over.
+    pub fn ended(&self, result: &'static str) {
+        let mut at = self.at.lock().unwrap();
+        at.results.push(result);
+        at.stage.clear();
+        at.done = 0;
+        at.total = 0;
+    }
+
+    fn json(&self, id: &str, state: &str, beat: u64) -> String {
+        let mut at = self.at.lock().unwrap().clone();
+        // A job without results of its own, such as folders, ends all its items at once.
+        if state == "done" {
+            at.results.resize(self.items.len(), "done");
+        }
+        serde_json::json!({
+            "id": id,
+            "state": state,
+            "index": at.results.len(),
+            "stage": at.stage,
+            "done": at.done,
+            "total": at.total,
+            "beat": beat,
+            "results": at.results,
+        })
+        .to_string()
+    }
+}
+
+/// What the phone wants from a job it watches.
+#[derive(Debug, Default, PartialEq)]
+struct Wanted {
+    cancel: bool,
+    /// The package to leave out.
+    skip: Option<String>,
+}
+
+fn wanted(out: &str, id: &str) -> Wanted {
+    let (status, skip) = out.split_once("@@skip").unwrap_or((out, ""));
+    Wanted {
+        cancel: parse_status(status, id).is_some_and(|s| s.state == "cancelled"),
+        skip: skip
+            .trim()
+            .split_once(' ')
+            .filter(|(of, _)| *of == id)
+            .map(|(_, package)| package.to_string()),
+    }
+}
+
+fn watch_json(id: &str, created: u64, items: &[String], parts: &[&str], pc: &Pc) -> String {
+    let packages: &[String] = if parts.is_empty() { &[] } else { items };
+    serde_json::json!({
+        "format": JOB_FORMAT,
+        "version": 1,
+        "id": id,
+        "created": created,
+        "type": "watch",
+        "names": items,
+        "packages": packages,
+        "parts": parts,
+        "pc": pc.id,
+        "pcName": pc.name,
+    })
+    .to_string()
+}
+
+/// Leaves EasyAndroid a job that shows a backup of this PC. `None` when it cannot show it.
+fn leave_watch(device: Device, pc: &Pc, items: &[String], parts: &[&str]) -> Option<String> {
+    let installed = device
+        .shell(&["pm", "path", EASYANDROID_PACKAGE])
+        .is_ok_and(|out| out.contains("package:"));
+    if !installed || device.su("true").is_err() {
+        return None;
+    }
+    let now = phone_clock(device).ok()?;
+    let id = job_id(now);
+    let json = watch_json(&id, now, items, parts, pc);
+    device
+        .script(&format!(
+            "mkdir -p {BOX}; chmod 0770 {BOX}; \
+             rm -f {BOX}/job-status.json {BOX}/job-cancel {BOX}/job-progress.json {BOX}/job-skip; \
+             printf %s {} > {BOX}/job.tmp && mv {BOX}/job.tmp {BOX}/job.json",
+            shell::quote(&json)
+        ))
+        .ok()?;
+    start_service(device);
+    Some(id)
+}
+
+/// Runs `work`, a backup of this PC, while EasyAndroid shows how far it is. A cancel on the phone
+/// cancels `task`, and a skip leaves the running app out. The backup never waits for the phone:
+/// without an answer it runs the same. `parts` is empty for a backup of folders.
+///
+/// Returns what `work` returned, and whether it was the phone that cancelled.
+pub fn watched<T>(
+    device: Device,
+    pc: &Pc,
+    board: &Board,
+    parts: &[&str],
+    task: &TaskHandle,
+    work: impl FnOnce() -> T,
+    complete: impl Fn(&T) -> bool,
+) -> (T, bool) {
+    let Some(id) = leave_watch(device, pc, &board.items, parts) else {
+        return (work(), false);
+    };
+    let tell = |state: &str, beat: u64| {
+        let out = device.script(&format!(
+            "printf %s {} > {BOX}/job-progress.tmp && mv {BOX}/job-progress.tmp \
+             {BOX}/job-progress.json; cat {BOX}/job-status.json 2>/dev/null; echo; \
+             echo @@skip; cat {BOX}/job-skip 2>/dev/null; true",
+            shell::quote(&board.json(&id, state, beat))
+        ));
+        out.map(|out| wanted(&out, &id)).unwrap_or_default()
+    };
+    let over = AtomicBool::new(false);
+    let stopped_there = AtomicBool::new(false);
+    let (result, beat) = std::thread::scope(|scope| {
+        let watcher = scope.spawn(|| {
+            let mut beat = 0u64;
+            while !over.load(Ordering::SeqCst) {
+                beat += 1;
+                let asked = tell("running", beat);
+                if asked.cancel && !task.is_cancelled() {
+                    stopped_there.store(true, Ordering::SeqCst);
+                    task.cancel();
+                }
+                if let Some(package) = asked.skip {
+                    task.skip(&package);
+                }
+                std::thread::park_timeout(Duration::from_secs(1));
+            }
+            beat
+        });
+        let result = work();
+        over.store(true, Ordering::SeqCst);
+        watcher.thread().unpark();
+        (result, watcher.join().unwrap_or_default())
+    });
+    let state = if complete(&result) {
+        "done"
+    } else if task.is_cancelled() {
+        "cancelled"
+    } else {
+        "failed"
+    };
+    tell(state, beat + 1);
+    // A phone that never took the job must not take it up after the backup.
+    let _ = device.script(&format!("rm -f {BOX}/job.json"));
+    (result, stopped_there.load(Ordering::SeqCst))
+}
+
 /// The service is private to EasyAndroid; root may start it.
 fn start_service(device: Device) {
     let _ = device.su(&format!(
@@ -712,6 +904,54 @@ mod tests {
             assert!(matches!(answer, Ok(None)));
             assert!(!fake.calls().iter().any(|c| c.contains("job.json")));
         }
+    }
+
+    #[test]
+    fn tells_the_phone_how_a_backup_is_going() {
+        let board = Board::new(vec!["a".into(), "b".into(), "c".into()]);
+        let read = |state| -> serde_json::Value {
+            serde_json::from_str(&board.json("pc-1-0", state, 1)).unwrap()
+        };
+        board.progress("apk", "a", 1.0, 2.0);
+        board.ended("skipped");
+        // A late report of an item that is over changes nothing.
+        board.progress("apk", "a", 2.0, 2.0);
+        assert_eq!(read("running")["index"], 1);
+        assert_eq!(read("running")["done"], 0);
+        board.progress("data", "c", 3.0, 4.0);
+        let at = read("running");
+        assert_eq!(at["results"], serde_json::json!(["skipped", "done"]));
+        assert_eq!((&at["stage"], &at["done"]), (&"data".into(), &3.into()));
+        assert_eq!(read("done")["index"], 3);
+        assert_eq!(read("cancelled")["index"], 2);
+    }
+
+    #[test]
+    fn reads_what_the_watching_phone_wants() {
+        let status = r#"{"id":"x","state":"running"}"#;
+        assert_eq!(
+            wanted(&format!("{status}\n@@skip\n"), "x"),
+            Wanted::default()
+        );
+        let asked = wanted(
+            "{\"id\":\"x\",\"state\":\"cancelled\"}\n@@skip\nx com.a\n",
+            "x",
+        );
+        assert!(asked.cancel);
+        assert_eq!(asked.skip.as_deref(), Some("com.a"));
+        assert_eq!(wanted("\n@@skip\nold com.a\n", "x").skip, None);
+    }
+
+    #[test]
+    fn writes_a_backup_for_the_phone_to_watch() {
+        let items = ["com.a".to_string()];
+        let value: serde_json::Value =
+            serde_json::from_str(&watch_json("pc-1-0", 5, &items, &["apk"], &pc())).unwrap();
+        assert_eq!(value["type"], "watch");
+        assert_eq!(value["packages"][0], "com.a");
+        let folders: serde_json::Value =
+            serde_json::from_str(&watch_json("pc-1-0", 5, &items, &[], &pc())).unwrap();
+        assert_eq!(folders["packages"], serde_json::json!([]));
     }
 
     #[test]

@@ -105,8 +105,8 @@ export function PhoneBackupsPrompt() {
         </>
       }
     >
-      {fresh.length > 0 && <p className="text-sm">{t("phone.body", { count: fresh.length })}</p>}
-      {files.length > 0 && <p className="text-sm">{t("phone.system", { count: files.length })}</p>}
+      {fresh.length > 0 && <p>{t("phone.body", { count: fresh.length })}</p>}
+      {files.length > 0 && <p>{t("phone.system", { count: files.length })}</p>}
       <ul className="flex flex-col gap-1 text-white/70">
         {fresh.slice(0, SHOWN).map((b) => (
           <li key={b.id} className="truncate">

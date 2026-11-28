@@ -97,3 +97,10 @@ pub fn save_text_file(path: String, content: String) -> AppResult<()> {
 pub fn cancel_task(state: State<'_, AppState>, task_id: String) -> bool {
     state.tasks.cancel(&task_id)
 }
+
+/// Leaves one item of a running task out; the task goes on with the next one.
+#[tauri::command]
+#[specta::specta]
+pub fn skip_task_item(state: State<'_, AppState>, task_id: String, item: String) -> bool {
+    state.tasks.skip(&task_id, &item)
+}

@@ -7,6 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use super::fileset::{self, Item, Kind, STORAGE};
+use super::manifest;
 use super::manifest::DeviceSnapshot;
 use super::transfer;
 use crate::adb::{Device, shell};
@@ -75,20 +76,18 @@ pub fn stream(
     crate::diskspace::ensure(root, total)?;
 
     let now = chrono::Local::now();
-    let id = fileset::folder_name(Kind::Folders, &now);
-    let dir = root.join(&id);
-    if dir.exists() {
-        return Err(AppError::new(ErrorCode::Io, format!("{id} already exists")));
-    }
+    let batch = root.join(manifest::batch_name(&now));
+    let dir = manifest::free_path(&batch, Kind::Folders.prefix());
     fs::create_dir_all(&dir)?;
     let result = fill(device, &dir, &names, total, has_root, task, reporter).and_then(|items| {
         fileset::write(&dir, &fileset::for_folders(&now, snapshot.clone(), items))
     });
     if let Err(err) = result {
         let _ = fs::remove_dir_all(&dir);
+        manifest::prune(root, &dir);
         return Err(err);
     }
-    Ok(id)
+    Ok(manifest::id_of(root, &dir))
 }
 
 fn fill(

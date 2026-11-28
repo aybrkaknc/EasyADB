@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use serde::Serialize;
 use specta::Type;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::adb::parse::parse_packages;
 use crate::adb::{Device, shell};
@@ -68,26 +68,62 @@ pub struct AppSize {
     pub package: String,
     pub apk_bytes: f64,
     pub obb_bytes: f64,
+    /// The app's own data folder, from `dumpsys diskstats`. Zero when that is not known.
+    pub data_bytes: f64,
+    /// The app's folder in the shared storage, `Android/data`.
+    pub external_bytes: f64,
 }
 
-/// One adb round trip per chunk: sums APK sizes from `pm path` and the OBB folder size.
+/// The data size of every package, from one dump that does not need root.
+fn data_sizes(device: Device) -> HashMap<String, f64> {
+    let Ok(out) = device.shell(&["dumpsys", "diskstats"]) else {
+        return HashMap::new();
+    };
+    let names = list_after(&out, "Package Names:");
+    let sizes = list_after(&out, "App Data Sizes:");
+    names
+        .into_iter()
+        .zip(sizes.iter().filter_map(|s| s.parse::<f64>().ok()))
+        .collect()
+}
+
+/// The items of the `[a, b, c]` list that follows `key` on its line.
+fn list_after(text: &str, key: &str) -> Vec<String> {
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix(key))
+        .and_then(|rest| rest.split_once('['))
+        .and_then(|(_, rest)| rest.split_once(']'))
+        .map(|(items, _)| {
+            items
+                .split(',')
+                .map(|item| item.trim().trim_matches('"').to_string())
+                .filter(|item| !item.is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// One adb round trip per chunk: APK sizes from `pm path`, and the OBB and `Android/data` folders.
 pub fn app_sizes(device: Device, packages: &[String]) -> AppResult<Vec<AppSize>> {
     for package in packages {
         shell::validate_package(package)?;
     }
+    let data = data_sizes(device);
     let mut sizes = Vec::new();
     for chunk in packages.chunks(80) {
         let list = chunk.join(" ");
         let script = format!(
-            "for p in {list}; do a=0; for f in $(pm path \"$p\" | sed 's/^package://'); do \
-             s=$(stat -c %s \"$f\" 2>/dev/null); a=$((a+${{s:-0}})); done; \
-             o=$(du -sk \"/sdcard/Android/obb/$p\" 2>/dev/null | cut -f1); echo \"$p $a ${{o:-0}}\"; done"
+            "for p in {list}; do a=0; for f in $(pm path \"$p\" | sed 's/^package://'); do              s=$(stat -c %s \"$f\" 2>/dev/null); a=$((a+${{s:-0}})); done;              o=$(du -sk \"/sdcard/Android/obb/$p\" 2>/dev/null | cut -f1);              x=$(du -sk \"/sdcard/Android/data/$p\" 2>/dev/null | cut -f1);              echo \"$p $a ${{o:-0}} ${{x:-0}}\"; done"
         );
-        sizes.extend(parse_sizes(&device.script(&script)?));
+        for mut size in parse_sizes(&device.script(&script)?) {
+            size.data_bytes = data.get(&size.package).copied().unwrap_or(0.0);
+            sizes.push(size);
+        }
     }
     Ok(sizes)
 }
 
+/// Parses `package apk obb_kb external_kb` lines.
 fn parse_sizes(output: &str) -> Vec<AppSize> {
     output
         .lines()
@@ -96,10 +132,13 @@ fn parse_sizes(output: &str) -> Vec<AppSize> {
             let package = parts.next()?.to_string();
             let apk: f64 = parts.next()?.parse().ok()?;
             let obb_kb: f64 = parts.next()?.parse().ok()?;
+            let external_kb: f64 = parts.next()?.parse().ok()?;
             Some(AppSize {
                 package,
                 apk_bytes: apk,
                 obb_bytes: obb_kb * 1024.0,
+                data_bytes: 0.0,
+                external_bytes: external_kb * 1024.0,
             })
         })
         .collect()
@@ -108,11 +147,26 @@ fn parse_sizes(output: &str) -> Vec<AppSize> {
 #[tauri::command]
 #[specta::specta]
 pub async fn list_device_apps(
+    app: AppHandle,
     state: State<'_, AppState>,
     serial: String,
 ) -> AppResult<Vec<AppInfo>> {
     let runner = state.runner()?;
-    blocking(move || list_apps(Device::new(&*runner, &serial))).await
+    blocking(move || {
+        let device = Device::new(&*runner, &serial);
+        // The names come from the phone, as its own list shows them; the bundled list only fills the gaps.
+        let dir = crate::features::app_icons::cache_dir(&app)?;
+        let _ = crate::features::app_icons::sync(device, &dir);
+        let names = crate::features::app_icons::labels(&dir);
+        let mut apps = list_apps(device)?;
+        for app in &mut apps {
+            if let Some(name) = names.get(&app.package) {
+                app.label = Some(name.clone());
+            }
+        }
+        Ok(apps)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -160,9 +214,10 @@ mod tests {
 
     #[test]
     fn parses_size_lines() {
-        let sizes = parse_sizes("com.a 1048576 2048\ncom.b 10 0\nbroken\n");
+        let sizes = parse_sizes("com.a 1048576 2048 4\ncom.b 10 0 0\nbroken\n");
         assert_eq!(sizes.len(), 2);
         assert_eq!(sizes[0].obb_bytes, 2048.0 * 1024.0);
+        assert_eq!(sizes[0].external_bytes, 4.0 * 1024.0);
     }
 
     #[test]

@@ -7,6 +7,7 @@ import { reportOutcomes, runJob, useIdle } from "../../shared/jobs/store";
 import { Button } from "../../shared/ui/Button";
 import { Checkbox } from "../../shared/ui/Controls";
 import { Panel } from "../../shared/ui/Panel";
+import { RootMark } from "../../shared/ui/RootMark";
 import { PhoneCopiesDialog, type PhoneCopy } from "./PhoneCopiesDialog";
 
 const KINDS = ["messages", "calls", "wallpaper"] as const;
@@ -37,7 +38,9 @@ export function PhoneDataTab({ device }: { device: DeviceEntry }) {
   const label = (choice: string) =>
     t(choice === "system" ? "backup.phoneData.system" : `phone.kind.${choice}`);
 
-  // The phone names the backups it makes, so the choice an outcome belongs to is in its id.
+  // The phone names the backups it makes, so the choice an outcome belongs to is in its id:
+  // "<time>/calls", "<time>/system.json", or "calls_<time>" from before.
+  const kindOf = (id: string) => (id.split("/").pop() ?? id).split(/[_. ]/)[0] ?? id;
   const start = async (choices: Choice[]) => {
     const outcomes = await runJob({
       kind: "phoneData",
@@ -52,7 +55,7 @@ export function PhoneDataTab({ device }: { device: DeviceEntry }) {
           choices.includes("system"),
         ),
       report: (list) =>
-        reportOutcomes(list).map((r) => ({ ...r, key: r.key.split("_")[0] ?? r.key })),
+        reportOutcomes(list).map((r) => ({ ...r, key: kindOf(r.key) })),
       retry: (keys) => void start(choices.filter((c) => keys.includes(c))),
     });
     if (!outcomes) return;
@@ -63,14 +66,13 @@ export function PhoneDataTab({ device }: { device: DeviceEntry }) {
     // The system snapshot is a single file, so only folders can be removed from the phone.
     const arrived = outcomes.filter((o) => !o.error && !o.id.endsWith(".json"));
     setCopies(
-      arrived.map((o) => ({ id: o.id, name: label(o.id.split("_")[0] ?? o.id), bytes: null })),
+      arrived.map((o) => ({ id: o.id, name: label(kindOf(o.id)), bytes: null })),
     );
   };
 
   return (
     <div className="flex flex-col gap-4">
       <Panel title={t("backup.phoneData.title")}>
-        <p className="mb-3 text-xs text-white/60">{t("backup.phoneData.hint")}</p>
         <div className="flex flex-col gap-2.5">
           {[...KINDS, "system" as const].map((choice) => (
             <Checkbox
@@ -78,12 +80,17 @@ export function PhoneDataTab({ device }: { device: DeviceEntry }) {
               checked={chosen.includes(choice)}
               onChange={() => toggle(choice)}
               disabled={!ready}
-              label={label(choice)}
+              label={
+                <>
+                  {label(choice)}
+                  <RootMark />
+                </>
+              }
             />
           ))}
         </div>
         {!ready && !details.isLoading && (
-          <p className="mt-3 text-xs text-warn/90">{t("backup.phoneData.missing")}</p>
+          <p className="mt-3  text-warn/90">{t("backup.phoneData.missing")}</p>
         )}
         <Button
           className="mt-4"

@@ -7,11 +7,11 @@ import { Button } from "../../shared/ui/Button";
 export function RootStatus({ root }: { root: ReturnType<typeof useRoot> }) {
   const { t } = useTranslation();
   if (root.checking)
-    return <p className="text-[11px] text-white/60">{t("backup.root.checking")}</p>;
-  if (root.isRoot) return <p className="text-[11px] text-neon/80">{t("backup.root.available")}</p>;
+    return <p className="text-[13px] text-white/60">{t("backup.root.checking")}</p>;
+  if (root.isRoot) return null;
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="text-[11px] text-warn/80">{t("backup.root.missing")}</p>
+      <p className="text-[13px] text-warn/80">{t("backup.root.missing")}</p>
       <Button variant="ghost" size="sm" onClick={root.recheck}>
         {t("backup.root.recheck")}
       </Button>

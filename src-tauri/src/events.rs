@@ -13,6 +13,7 @@ pub enum TaskState {
     Done,
     Failed,
     Cancelled,
+    Skipped,
 }
 
 /// Progress of a long-running task. `stage` is a stable key the frontend translates.

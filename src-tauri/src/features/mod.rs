@@ -1,3 +1,4 @@
+pub mod app_icons;
 pub mod backup;
 pub mod debloat;
 pub mod debugging;

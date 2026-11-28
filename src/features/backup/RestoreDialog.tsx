@@ -10,6 +10,7 @@ import { runJob } from "../../shared/jobs/store";
 import { appName } from "../../shared/lib/format";
 import { Button } from "../../shared/ui/Button";
 import { Checkbox } from "../../shared/ui/Controls";
+import { RootMark } from "../../shared/ui/RootMark";
 import { Dialog } from "../../shared/ui/Dialog";
 import { restoreWarnings } from "./report";
 import { RootStatus } from "./RootStatus";
@@ -88,7 +89,12 @@ export function RestoreDialog({
           checked={dataOn}
           onChange={setData}
           disabled={!backup.hasData || !root.isRoot}
-          label={t("backup.restore.data")}
+          label={
+            <>
+              {t("backup.restore.data")}
+              <RootMark />
+            </>
+          }
         />
         <Checkbox
           checked={permissions}

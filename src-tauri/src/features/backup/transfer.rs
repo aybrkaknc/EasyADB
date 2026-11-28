@@ -27,7 +27,7 @@ struct Tap<'a, R> {
 
 impl<R: Read> Read for Tap<'_, R> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        if self.task.is_cancelled() {
+        if self.task.check().is_err() {
             // Not `Interrupted`: `io::copy` retries those forever.
             return Err(std::io::Error::other("cancelled"));
         }
@@ -39,12 +39,9 @@ impl<R: Read> Read for Tap<'_, R> {
     }
 }
 
+/// An error caused by a cancel or a skip is reported as that.
 fn map_cancel(task: &TaskHandle, err: AppError) -> AppError {
-    if task.is_cancelled() {
-        AppError::cancelled()
-    } else {
-        err
-    }
+    task.check().err().unwrap_or(err)
 }
 
 /// Writes `reader` to `dest`. Returns the size and SHA-256.

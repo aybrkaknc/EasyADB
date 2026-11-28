@@ -14,6 +14,8 @@ export const commands = {
 	/**  Shows a file or folder selected in Windows Explorer. */
 	revealPath: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("reveal_path", { path }, options),
 	cancelTask: (taskId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_task", { taskId }, options),
+	/**  Leaves one item of a running task out; the task goes on with the next one. */
+	skipTaskItem: (taskId: string, item: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("skip_task_item", { taskId, item }, options),
 	setTrayLabels: (show: string, quit: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_tray_labels", { show, quit }, options),
 	/**  Cancels what runs, lets it clean up for a moment and ends the app. */
 	quitApp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit_app", undefined, options),
@@ -21,8 +23,12 @@ export const commands = {
 	getDeviceDetails: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<DeviceDetails_Serialize>("get_device_details", { serial }, options),
 	checkDeviceRoot: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("check_device_root", { serial }, options),
 	rebootDevice: (serial: string, mode: RebootMode, inFastboot: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("reboot_device", { serial, mode, inFastboot }, options),
+	/**  Restarts the Android UI (status bar, navigation) without rebooting the phone. */
+	restartSystemUi: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restart_system_ui", { serial }, options),
 	listDeviceApps: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize[]>("list_device_apps", { serial }, options),
 	getAppSizes: (serial: string, packages: string[], options?: InvokeOptions) => __TAURI_INVOKE<AppSize[]>("get_app_sizes", { serial, packages }, options),
+	/**  The icons of the given apps that this PC has. Copies what the phone has new first. */
+	loadAppIcons: (serial: string, packages: string[], options?: InvokeOptions) => __TAURI_INVOKE<AppIcon_Serialize[]>("load_app_icons", { serial, packages }, options),
 	listBackups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupSummary_Serialize[]>("list_backups", undefined, options),
 	startBackup: (taskId: string, serial: string, packages: string[], options: BackupOptions_Deserialize, _options?: InvokeOptions) => __TAURI_INVOKE<BackupOutcome_Serialize[]>("start_backup", { taskId, serial, packages, options }, _options),
 	startRestore: (taskId: string, serial: string, backupId: string, options: RestoreOptions, _options?: InvokeOptions) => __TAURI_INVOKE<RestoreReport_Serialize>("start_restore", { taskId, serial, backupId, options }, _options),
@@ -46,6 +52,8 @@ export const commands = {
 	forgetTrustedPhone: (phone: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("forget_trusted_phone", { phone }, options),
 	/**  Lets the user cancel from the PC what the phone asked for, also between two of its requests. */
 	cancelPhoneJob: (phone: string, batch: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_phone_job", { phone, batch }, options),
+	/**  Lets the user leave out from the PC the app that the phone asked for and that runs now. */
+	skipPhoneJob: (phone: string, batch: string, item: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("skip_phone_job", { phone, batch, item }, options),
 	isEasyandroidReady: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("is_easyandroid_ready", { serial }, options),
 	/**  For a phone with EasyAndroid that the PC does not trust yet: its id, which trust is kept by. */
 	newPhoneToTrust: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("new_phone_to_trust", { serial }, options),
@@ -159,6 +167,20 @@ export type AppError = {
 	detail: string,
 };
 
+export type AppIcon = AppIcon_Serialize | AppIcon_Deserialize;
+
+export type AppIcon_Deserialize = {
+	package: string,
+	/**  A PNG data URL, or none while the icon has not been copied yet. */
+	icon?: string | null,
+};
+
+export type AppIcon_Serialize = {
+	package: string,
+	/**  A PNG data URL, or none while the icon has not been copied yet. */
+	icon: string | null,
+};
+
 export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
 export type AppInfo_Deserialize = {
@@ -183,6 +205,10 @@ export type AppSize = {
 	package: string,
 	apkBytes: number | null,
 	obbBytes: number | null,
+	/**  The app's own data folder, from `dumpsys diskstats`. Zero when that is not known. */
+	dataBytes: number | null,
+	/**  The app's folder in the shared storage, `Android/data`. */
+	externalBytes: number | null,
 };
 
 export type BackupOptions = BackupOptions_Serialize | BackupOptions_Deserialize;
@@ -230,6 +256,8 @@ export type BackupSummary = BackupSummary_Serialize | BackupSummary_Deserialize;
 export type BackupSummary_Deserialize = {
 	id: string,
 	path: string,
+	/**  The app's icon as a PNG data URL; none for backups made before icons were kept. */
+	icon?: string | null,
 	package: string,
 	label?: string | null,
 	versionName?: string | null,
@@ -248,6 +276,8 @@ export type BackupSummary_Deserialize = {
 export type BackupSummary_Serialize = {
 	id: string,
 	path: string,
+	/**  The app's icon as a PNG data URL; none for backups made before icons were kept. */
+	icon: string | null,
 	package: string,
 	label: string | null,
 	versionName: string | null,
@@ -475,7 +505,9 @@ export type EndReason =
 "invalid";
 
 /**  Stable error codes. The frontend translates them; `detail` carries the raw context. */
-export type ErrorCode = "adb_missing" | "adb_failed" | "device_not_found" | "device_unauthorized" | "device_offline" | "invalid_input" | "invalid_path" | "io" | "parse" | "backup_invalid" | "integrity_failed" | "install_failed" | "pair_failed" | "connect_failed" | "cancelled" | "not_found" | 
+export type ErrorCode = "adb_missing" | "adb_failed" | "device_not_found" | "device_unauthorized" | "device_offline" | "invalid_input" | "invalid_path" | "io" | "parse" | "backup_invalid" | "integrity_failed" | "install_failed" | "pair_failed" | "connect_failed" | "cancelled" | 
+/**  The user left this item of a job out. */
+"skipped" | "not_found" | 
 /**  Not enough free space on the PC. */
 "no_space" | 
 /**  Not enough free space on the phone. */
@@ -878,7 +910,7 @@ export type TaskProgress = {
 	total: number | null,
 };
 
-export type TaskState = "running" | "done" | "failed" | "cancelled";
+export type TaskState = "running" | "done" | "failed" | "cancelled" | "skipped";
 
 /**
  *  How a transfer ended. A transfer that was cut off is not an error of the command, because what

@@ -5,20 +5,24 @@ mod archive;
 pub mod create;
 pub mod fileset;
 pub mod folders;
+pub mod icon;
 pub mod manifest;
 mod permissions;
 pub mod phone;
 pub mod restore;
 mod transfer;
 
+use std::sync::Arc;
+
 use serde::Serialize;
 use specta::Type;
 use tauri::{AppHandle, State};
 
 use crate::adb::Device;
-use crate::error::{AppError, AppResult};
-use crate::features::device;
+use crate::error::{AppError, AppResult, ErrorCode};
+use crate::features::app_icons;
 use crate::features::settings::backup_root;
+use crate::features::{device, phone_jobs, phone_requests};
 use crate::state::{AppState, blocking};
 use crate::tasks::Reporter;
 use create::{BackupOptions, Job};
@@ -34,6 +38,26 @@ pub struct BackupOutcome {
     /// App data was requested but could not be backed up (no root or root denied).
     /// The app itself was still backed up.
     pub data_skipped: bool,
+}
+
+/// A reporter whose progress also reaches the page that the phone shows.
+fn watching(reporter: Reporter, board: &Arc<phone_jobs::Board>) -> Reporter {
+    let board = board.clone();
+    reporter.observed(Arc::new(move |stage, item, done, total| {
+        board.progress(stage, item, done, total)
+    }))
+}
+
+fn this_pc(app: &AppHandle) -> phone_jobs::Pc {
+    phone_jobs::Pc {
+        id: phone_requests::pc_id(app),
+        name: phone_requests::pc_name(),
+    }
+}
+
+/// The frontend tells a cancel on the phone from one on the PC by the detail.
+fn cancelled_by(phone: bool) -> AppError {
+    AppError::new(ErrorCode::Cancelled, if phone { "phone" } else { "" })
 }
 
 #[tauri::command]
@@ -55,48 +79,83 @@ pub async fn start_backup(
     let runner = state.runner()?;
     let _hold = state.requests.hold(&serial)?;
     let task = state.tasks.start(&task_id);
-    let reporter = Reporter::new(app.clone(), &task_id);
+    let board = Arc::new(phone_jobs::Board::new(packages.clone()));
+    let reporter = watching(Reporter::new(app.clone(), &task_id), &board);
     let result = blocking(move || {
         let root = backup_root(&app)?;
         let device = Device::new(&*runner, &serial);
+        let pc = this_pc(&app);
         let snapshot = create::snapshot(device);
+        // Everything this operation makes goes into one folder.
+        let batch = root.join(manifest::batch_name(&chrono::Local::now()));
+        let names = app_icons::cache_dir(&app)
+            .map(|dir| app_icons::labels(&dir))
+            .unwrap_or_default();
         let job = Job {
             device,
-            root: &root,
+            root: &batch,
+            label: None,
+            names: &names,
             task: &task,
             reporter: &reporter,
             snapshot: &snapshot,
             has_root: options.include_data && device::check_root(device),
         };
-        let mut outcomes = Vec::new();
-        for package in packages {
-            if task.is_cancelled() {
-                break;
-            }
-            let outcome = match create::create(&job, &package, &options) {
-                Ok(created) => {
-                    crate::features::phone_requests::record_pc_backup(device, &created.dir);
-                    BackupOutcome {
-                        id: created
-                            .dir
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned()),
-                        package,
-                        error: None,
-                        data_skipped: created.data_skipped,
-                    }
+        let mut parts = vec!["apk"];
+        parts.extend(
+            [
+                (options.include_obb, "obb"),
+                (options.include_data && job.has_root, "data"),
+                (options.include_external, "external"),
+            ]
+            .into_iter()
+            .filter_map(|(on, part)| on.then_some(part)),
+        );
+        let backup = || {
+            let mut outcomes = Vec::new();
+            for package in packages {
+                if task.is_cancelled() {
+                    break;
                 }
-                Err(err) => BackupOutcome {
-                    package,
-                    id: None,
-                    error: Some(err),
-                    data_skipped: false,
-                },
-            };
-            outcomes.push(outcome);
-        }
+                task.begin_item(&package);
+                let outcome = match create::create(&job, &package, &options) {
+                    Ok(created) => {
+                        phone_requests::record_pc_backup(device, &created.dir);
+                        BackupOutcome {
+                            id: Some(manifest::id_of(&root, &created.dir)),
+                            package,
+                            error: None,
+                            data_skipped: created.data_skipped,
+                        }
+                    }
+                    Err(err) => {
+                        if err.code == ErrorCode::Skipped {
+                            reporter.progress("skipped", &package, 0.0, 0.0);
+                        }
+                        BackupOutcome {
+                            package,
+                            id: None,
+                            error: Some(err),
+                            data_skipped: false,
+                        }
+                    }
+                };
+                board.ended(match &outcome.error {
+                    None if outcome.data_skipped => "warning",
+                    None => "done",
+                    Some(e) if e.code == ErrorCode::Skipped => "skipped",
+                    Some(_) => "failed",
+                });
+                outcomes.push(outcome);
+            }
+            outcomes
+        };
+        let (outcomes, from_phone) =
+            phone_jobs::watched(device, &pc, &board, &parts, &task, backup, |_| {
+                !task.is_cancelled()
+            });
         let result = if task.is_cancelled() {
-            Err(AppError::cancelled())
+            Err(cancelled_by(from_phone))
         } else {
             Ok(outcomes)
         };
@@ -285,20 +344,25 @@ pub async fn start_folder_backup(
     let runner = state.runner()?;
     let _hold = state.requests.hold(&serial)?;
     let task = state.tasks.start(&task_id);
-    let reporter = Reporter::new(app.clone(), &task_id);
+    let board = Arc::new(phone_jobs::Board::new(names.clone()));
+    let reporter = watching(Reporter::new(app.clone(), &task_id), &board);
     let result = blocking(move || {
         let root = backup_root(&app)?;
         let device = Device::new(&*runner, &serial);
+        let pc = this_pc(&app);
         let snapshot = create::snapshot(device);
-        let result = folders::stream(
-            device,
-            &root,
-            &names,
-            &snapshot,
-            device::check_root(device),
-            &task,
-            &reporter,
-        );
+        let has_root = device::check_root(device);
+        let backup =
+            || folders::stream(device, &root, &names, &snapshot, has_root, &task, &reporter);
+        let (result, from_phone) =
+            phone_jobs::watched(device, &pc, &board, &[], &task, backup, Result::is_ok);
+        let result = result.map_err(|err| {
+            if err.code == ErrorCode::Cancelled {
+                cancelled_by(from_phone)
+            } else {
+                err
+            }
+        });
         reporter.finish(&result);
         result
     })
@@ -311,8 +375,11 @@ pub async fn start_folder_backup(
 #[specta::specta]
 pub async fn delete_backup(app: AppHandle, backup_id: String) -> AppResult<()> {
     blocking(move || {
-        let dir = manifest::resolve(&backup_root(&app)?, &backup_id)?;
-        Ok(std::fs::remove_dir_all(dir)?)
+        let root = backup_root(&app)?;
+        let dir = manifest::resolve(&root, &backup_id)?;
+        std::fs::remove_dir_all(&dir)?;
+        manifest::prune(&root, &dir);
+        Ok(())
     })
     .await
 }
@@ -331,11 +398,9 @@ pub async fn export_backup(app: AppHandle, backup_id: String, dest: String) -> A
 #[specta::specta]
 pub async fn import_backup(app: AppHandle, src: String) -> AppResult<String> {
     blocking(move || {
-        let dir = archive::import(std::path::Path::new(&src), &backup_root(&app)?)?;
-        Ok(dir
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default())
+        let root = backup_root(&app)?;
+        let dir = archive::import(std::path::Path::new(&src), &root)?;
+        Ok(manifest::id_of(&root, &dir))
     })
     .await
 }

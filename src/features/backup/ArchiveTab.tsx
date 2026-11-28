@@ -156,7 +156,7 @@ export function ArchiveTab({ device }: { device: DeviceEntry | null }) {
             label={t("common.selectAll")}
           />
           {selection.count > 0 && (
-            <span className="text-[11px] text-white/50">
+            <span className="text-[13px] text-white/50">
               {t("common.selected", { count: selection.count })}
             </span>
           )}
@@ -188,16 +188,21 @@ export function ArchiveTab({ device }: { device: DeviceEntry | null }) {
                 checked={selection.has(backup.id)}
                 onChange={() => selection.toggle(backup.id)}
               />
+              {backup.icon ? (
+                <img src={backup.icon} alt="" className="size-8 shrink-0" />
+              ) : (
+                <span className="size-8 shrink-0" />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-xs text-white">{appName(backup)}</p>
+                  <p className="truncate  text-white">{appName(backup)}</p>
                   {backup.versionName && (
-                    <span className="text-[11px] text-white/40">{backup.versionName}</span>
+                    <span className="text-[13px] text-white/40">{backup.versionName}</span>
                   )}
                   {backup.hasData && <Badge tone="neon">{t("backup.archive.data")}</Badge>}
                   {backup.hasObb && <Badge>{t("backup.archive.obb")}</Badge>}
                 </div>
-                <p className="truncate text-[11px] text-white/40">
+                <p className="truncate text-[13px] text-white/40">
                   {backup.package} | {formatDate(backup.createdAt, i18n.language)} |{" "}
                   {formatBytes(backup.totalBytes)}
                   {backup.deviceModel && ` | ${backup.deviceModel}`}

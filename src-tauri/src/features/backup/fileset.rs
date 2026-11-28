@@ -171,10 +171,6 @@ pub fn write(dir: &Path, set: &FileSet) -> AppResult<()> {
     Ok(())
 }
 
-pub fn folder_name(kind: Kind, time: &chrono::DateTime<chrono::Local>) -> String {
-    format!("{}_{}", kind.prefix(), time.format("%Y%m%d-%H%M%S"))
-}
-
 /// Backup folders in `root` that hold a valid `files.json`, newest first.
 #[derive(Debug, Clone, Serialize, Type, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -187,16 +183,12 @@ pub struct FileSetSummary {
 }
 
 pub fn list(root: &Path) -> Vec<FileSetSummary> {
-    let Ok(entries) = fs::read_dir(root) else {
-        return Vec::new();
-    };
-    let mut found: Vec<FileSetSummary> = entries
-        .flatten()
-        .filter(|e| e.path().is_dir())
-        .filter_map(|e| {
-            let set = read(&e.path()).ok()?;
+    let mut found: Vec<FileSetSummary> = super::manifest::candidates(root)
+        .into_iter()
+        .filter_map(|(id, dir)| {
+            let set = read(&dir).ok()?;
             Some(FileSetSummary {
-                id: e.file_name().to_string_lossy().into_owned(),
+                id,
                 kind: set.kind,
                 total_bytes: set.total_bytes() as f64,
                 device_model: set.device.model,
@@ -254,13 +246,6 @@ mod tests {
             let text = folders.replace("DCIM", bad);
             assert!(parse(&text).is_err(), "{bad}");
         }
-    }
-
-    #[test]
-    fn folder_names_start_with_the_kind() {
-        let time = chrono::Local::now();
-        assert!(folder_name(Kind::Messages, &time).starts_with("messages_"));
-        assert!(folder_name(Kind::Folders, &time).starts_with("folders_"));
     }
 
     #[test]

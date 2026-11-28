@@ -83,7 +83,7 @@ export function TrustNewPhone() {
         </>
       }
     >
-      <p className="text-sm">{t("trustPhone.body")}</p>
+      <p>{t("trustPhone.body")}</p>
     </Dialog>
   );
 }

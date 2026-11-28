@@ -101,15 +101,7 @@ impl Found {
     }
 }
 
-/// Backup folder names are `<package>_<date>-<time>`; anything else is not one of ours.
-pub fn is_id(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
-        && name != "."
-        && name != ".."
-}
+pub use super::manifest::is_id;
 
 /// One manifest found on the phone: folder name, manifest file name and text.
 type Listed = (String, String, String);
@@ -117,7 +109,9 @@ type Listed = (String, String, String);
 /// Every manifest on the phone in one adb call.
 fn read_manifests(device: Device) -> Vec<Listed> {
     let script = format!(
-        "for f in {PHONE_ROOT}/*/manifest.json {PHONE_ROOT}/*/files.json; do echo \"{MARK}$f\"; cat \"$f\"; echo; done 2>/dev/null"
+        "for f in {PHONE_ROOT}/*/manifest.json {PHONE_ROOT}/*/files.json \
+         {PHONE_ROOT}/*/*/manifest.json {PHONE_ROOT}/*/*/files.json; \
+         do echo \"{MARK}$f\"; cat \"$f\"; echo; done 2>/dev/null"
     );
     device
         .script(&script)
@@ -130,9 +124,8 @@ fn split_manifests(out: &str) -> Vec<Listed> {
         .skip(1)
         .filter_map(|chunk| {
             let (path, text) = chunk.split_once('\n')?;
-            let mut parts = path.trim().rsplit('/');
-            let file = parts.next()?;
-            let id = parts.next()?;
+            let relative = path.trim().strip_prefix(PHONE_ROOT)?.strip_prefix('/')?;
+            let (id, file) = relative.rsplit_once('/')?;
             let known = file == manifest::MANIFEST || file == fileset::FILES_MANIFEST;
             (known && is_id(id)).then(|| (id.to_string(), file.to_string(), text.to_string()))
         })
@@ -178,7 +171,9 @@ pub fn list(device: Device, local_root: &Path) -> Vec<PhoneBackup> {
 /// System snapshot files on the phone that are not on the PC yet.
 pub fn list_system(device: Device, local_root: &Path) -> Vec<String> {
     device
-        .script(&format!("ls -1 {PHONE_ROOT} 2>/dev/null"))
+        .script(&format!(
+            "cd {PHONE_ROOT} 2>/dev/null && ls -1d system_*.json */system.json 2>/dev/null; true"
+        ))
         .map(|out| {
             out.lines()
                 .map(str::trim)
@@ -208,6 +203,9 @@ fn pull_system(
             format!("{name} already exists"),
         ));
     }
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent)?;
+    }
     let plain = format!("cat {}", shell::quote(&format!("{PHONE_ROOT}/{name}")));
     let mut ignore = |_: u64| {};
     let first = transfer::pull(device, &plain, &dest, task, &mut ignore);
@@ -232,6 +230,7 @@ fn pull_system(
     });
     if checked.is_err() {
         let _ = fs::remove_file(&dest);
+        manifest::prune(root, &dest);
     }
     checked
 }
@@ -321,6 +320,7 @@ fn pull_one(
         .and_then(|_| Ok(fs::write(dir.join(parts.manifest), text)?));
     if result.is_err() {
         let _ = fs::remove_dir_all(&dir);
+        manifest::prune(root, &dir);
     }
     result
 }
@@ -441,7 +441,7 @@ fn remove_on_phone(device: Device, id: &str) -> AppResult<()> {
     if !is_id(id) {
         return Err(AppError::new(ErrorCode::InvalidPath, id));
     }
-    let dir = format!("{PHONE_ROOT}/{id}");
+    let dir = shell::quote(&format!("{PHONE_ROOT}/{id}"));
     let gone = || device.script(&format!("[ ! -e {dir} ]")).is_ok();
     let _ = device.script(&format!("rm -rf {dir}"));
     if !gone() {
@@ -449,6 +449,14 @@ fn remove_on_phone(device: Device, id: &str) -> AppResult<()> {
         let _ = device.su(&format!("rm -rf {dir}"));
     }
     if gone() {
+        if let Some((batch, _)) = id.split_once('/') {
+            // The folder of the operation goes with its last backup.
+            let batch = shell::quote(&format!("{PHONE_ROOT}/{batch}"));
+            let _ = device.script(&format!(
+                "rmdir {batch} 2>/dev/null || su -c {} 2>/dev/null; true",
+                shell::quote(&format!("rmdir {batch}"))
+            ));
+        }
         Ok(())
     } else {
         Err(AppError::new(ErrorCode::AdbFailed, dir))
@@ -476,13 +484,14 @@ pub fn push(
     let (_, found) = read_local(root, id)?;
     let parts = found.parts();
     let remote = format!("{PHONE_ROOT}/{id}");
-    if device.script(&format!("[ -e {remote} ]")).is_ok() {
+    let there = shell::quote(&remote);
+    if device.script(&format!("[ -e {there} ]")).is_ok() {
         return Err(AppError::new(
             ErrorCode::Io,
             format!("{id} already on phone"),
         ));
     }
-    device.script(&format!("mkdir -p {remote}"))?;
+    device.script(&format!("mkdir -p {there}"))?;
     let result = push_files(device, root, id, &remote, &parts, task, reporter);
     if result.is_err() {
         let _ = remove_on_phone(device, id);
@@ -610,7 +619,10 @@ mod tests {
     #[test]
     fn only_plain_folder_names_are_accepted() {
         assert!(is_id("com.example_20260101-120000"));
-        for bad in ["", "..", ".", "a/b", "a b", "a;b", "*", "a\\b", "a:b"] {
+        assert!(is_id("2026-01-01_12-00-00/com.example - Örnek (2)"));
+        for bad in [
+            "", "..", ".", "a/b/c", "a/", "a/..", "*", "a\\b", "a:b", "a\nb",
+        ] {
             assert!(!is_id(bad), "{bad}");
         }
     }
@@ -766,7 +778,7 @@ mod tests {
     #[test]
     fn refuses_to_delete_names_that_are_not_backup_folders() {
         let fake = FakeAdb::new();
-        for bad in ["", "..", "a/b", "*", "a b"] {
+        for bad in ["", "..", "a/../b", "*", "a/b/c"] {
             assert!(
                 remove_on_phone(Device::new(&fake, "X"), bad).is_err(),
                 "{bad}"

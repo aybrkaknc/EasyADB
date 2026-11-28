@@ -5,6 +5,7 @@
 //! `docs/specs/EASYANDROID_INTEROP.md`.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -19,7 +20,7 @@ use crate::awake::Awake;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::events::{PhoneBatchEnd, PhoneJobEvent, PhoneRequestAsk, TaskState};
 use crate::features::backup::create::{self, BackupOptions, Job};
-use crate::features::backup::{folders, phone};
+use crate::features::backup::{folders, manifest, phone};
 use crate::features::device::{self, EASYANDROID_PACKAGE};
 use crate::features::phone_batches::{Book, EndReason, Step};
 use crate::features::settings::backup_root;
@@ -228,6 +229,8 @@ pub struct Poll {
     pub phone: String,
     pub request: Option<String>,
     pub cancel: Option<String>,
+    /// The request whose app the user of the phone wants left out.
+    pub skip: Option<String>,
     /// The PC that took the request that runs, and the request itself.
     pub owner: Option<String>,
     pub running: Option<String>,
@@ -248,6 +251,7 @@ pub fn parse_poll(out: &str) -> Option<Poll> {
             "phone" => poll.phone = value.to_string(),
             "request" if !value.is_empty() => poll.request = Some(value.to_string()),
             "cancel" if !value.is_empty() => poll.cancel = Some(value.to_string()),
+            "skip" if !value.is_empty() => poll.skip = Some(value.to_string()),
             "owner" if !value.is_empty() => poll.owner = Some(value.to_string()),
             "running" if !value.is_empty() => poll.running = Some(value.to_string()),
             _ => {}
@@ -284,6 +288,7 @@ fn poll_script(status: Option<&str>) -> String {
          echo @@now; date +%s; echo @@phone; getprop ro.serialno; \
          echo @@request; cat {BOX}/request.json 2>/dev/null; echo; \
          echo @@cancel; cat {BOX}/cancel 2>/dev/null; echo; \
+         echo @@skip; cat {BOX}/skip 2>/dev/null; echo; \
          echo @@owner; cat {BOX}/request.owner 2>/dev/null; echo; \
          echo @@running; cat {BOX}/request.running 2>/dev/null; echo; echo @@end"
     )
@@ -300,6 +305,8 @@ struct Status<'a> {
     done: u64,
     total: u64,
     seen: &'a [String],
+    /// Whether the phone may ask to leave the running item out.
+    skippable: bool,
     error: Option<String>,
     notes: Vec<String>,
 }
@@ -314,6 +321,8 @@ struct Latest {
     /// The steps of the current item that moved something. The phone only looks now and then,
     /// so it is told which short steps it missed.
     seen: Vec<String>,
+    /// An app backup, which the user may leave out.
+    skippable: bool,
     /// Held while a status travels to the phone, so that they arrive in the order they were made.
     /// Apart from the lock around this struct, which progress must not wait on for that long.
     writing: Arc<Mutex<()>>,
@@ -339,6 +348,8 @@ pub struct Requests {
     unsent: Mutex<HashMap<String, String>>,
     /// Which phone an adb serial belongs to.
     phones: Mutex<HashMap<String, String>>,
+    /// The folder that the app backups of one group go into, by phone and group.
+    folders: Mutex<HashMap<String, PathBuf>>,
     /// Jobs started on this PC, by adb serial.
     held: Arc<Mutex<HashMap<String, u32>>>,
 }
@@ -469,6 +480,7 @@ fn status_json(
         done: done as u64,
         total: total as u64,
         seen: latest.map(|l| l.seen.as_slice()).unwrap_or_default(),
+        skippable: latest.is_some_and(|l| l.skippable),
         error,
         notes,
     })
@@ -656,6 +668,11 @@ fn clear_cancel(id: &str) -> String {
     format!("[ \"$(cat {BOX}/cancel 2>/dev/null)\" = {id} ] && rm -f {BOX}/cancel; true")
 }
 
+/// Removes the phone's skip file, but only the one that names this request.
+fn clear_skip(id: &str) -> String {
+    format!("[ \"$(cat {BOX}/skip 2>/dev/null)\" = {id} ] && rm -f {BOX}/skip; true")
+}
+
 /// One visit to one phone. Returns its `ro.serialno` when EasyAndroid is installed on it.
 fn visit(
     app: &AppHandle,
@@ -703,6 +720,12 @@ fn visit(
                 .unwrap()
                 .get_or_insert(EndReason::Phone);
             active.task.cancel();
+        }
+        // Read on every visit, so one that came before the app was started still counts.
+        if poll.skip.as_deref() == Some(active.id.as_str()) {
+            if let Some(package) = active.event.names.first() {
+                active.task.skip(package);
+            }
         }
         return Some(poll.phone);
     }
@@ -887,6 +910,7 @@ fn handle(
     let task = state.tasks.start(&task_id);
     let latest = Arc::new(Mutex::new(Latest {
         stage: "prepare".into(),
+        skippable: matches!(work, Work::App { .. }),
         ..Default::default()
     }));
     let cancelled_by = Arc::new(Mutex::new(None));
@@ -988,6 +1012,10 @@ impl RunningJob {
             Err(err) if err.code == ErrorCode::Cancelled => {
                 ("cancelled", Some(err.detail.clone()), vec![])
             }
+            // "failed" ends the wait of an EasyAndroid that does not know about skipping.
+            Err(err) if err.code == ErrorCode::Skipped => {
+                ("failed", Some("skipped".to_string()), vec![])
+            }
             Err(err) => (
                 "failed",
                 Some(format!("{:?}: {}", err.code, err.detail)),
@@ -1010,8 +1038,9 @@ impl RunningJob {
         }
         if connected {
             let _ = device.script(&format!(
-                "rm -f {BOX}/request.running {BOX}/request.owner; {}",
-                clear_cancel(&self.event.id)
+                "rm -f {BOX}/request.running {BOX}/request.owner; {}; {}",
+                clear_cancel(&self.event.id),
+                clear_skip(&self.event.id)
             ));
         }
 
@@ -1019,6 +1048,7 @@ impl RunningJob {
         let state = match &result {
             Ok(_) => TaskState::Done,
             Err(e) if e.code == ErrorCode::Cancelled => TaskState::Cancelled,
+            Err(e) if e.code == ErrorCode::Skipped => TaskState::Skipped,
             Err(_) => TaskState::Failed,
         };
         let reason = match state {
@@ -1073,14 +1103,27 @@ impl RunningJob {
                     return Err(AppError::new(ErrorCode::NotFound, "no root for the shell"));
                 }
                 let snapshot = create::snapshot(device);
+                // The apps of one tap on the phone are one operation.
+                let batch = app_state(&self.app)
+                    .requests
+                    .folders
+                    .lock()
+                    .unwrap()
+                    .entry(format!("{}/{}", self.event.phone, self.event.batch))
+                    .or_insert_with(|| root.join(manifest::batch_name(&chrono::Local::now())))
+                    .clone();
+                let names = HashMap::new();
                 let job = Job {
                     device,
-                    root: &root,
+                    root: &batch,
+                    label: (!self.event.label.is_empty()).then_some(self.event.label.as_str()),
+                    names: &names,
                     task: &self.task,
                     reporter,
                     snapshot: &snapshot,
                     has_root,
                 };
+                self.task.begin_item(package);
                 let created = create::create(&job, package, options)?;
                 record_pc_backup(device, &created.dir);
                 let mut notes = Vec::new();
@@ -1159,6 +1202,16 @@ pub fn merge_record(current: &str, entry: serde_json::Value) -> String {
     }
     let skip = list.len().saturating_sub(500);
     serde_json::to_string(&list[skip..]).unwrap_or_else(|_| "[]".into())
+}
+
+/// Lets the user leave out from the PC the app that the phone asked for and that runs now.
+#[tauri::command]
+#[specta::specta]
+pub fn skip_phone_job(state: State<'_, AppState>, phone: String, batch: String, item: String) {
+    let active = state.requests.active.lock().unwrap();
+    if let Some(a) = active.get(&phone).filter(|a| a.event.batch == batch) {
+        a.task.skip(&item);
+    }
 }
 
 /// Lets the user cancel from the PC what the phone asked for, also between two of its requests.
@@ -1351,7 +1404,7 @@ mod tests {
         }
         let folders = request("folders", r#","names":["DCIM","../etc"]"#);
         assert!(folders.check().is_err());
-        let pull = request("pull", r#","ids":["a_1","x;y"]"#);
+        let pull = request("pull", r#","ids":["a_1","x/../y"]"#);
         assert!(pull.check().is_err());
         let system = request("pull", r#","system":["../system_1.json"]"#);
         assert!(system.check().is_err());

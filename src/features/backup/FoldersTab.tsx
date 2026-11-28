@@ -50,14 +50,14 @@ export function FoldersTab({ device, onDone }: { device: DeviceEntry; onDone: ()
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <p className="px-6 pt-3 text-[11px] text-white/50">{t("backup.folders.hint")}</p>
+      <p className="px-6 pt-3 text-[13px] text-white/50">{t("backup.folders.hint")}</p>
       <div className="flex items-center gap-4 px-6 py-3">
         <Checkbox
           checked={names.length > 0 && names.every((n) => selection.has(n))}
           onChange={(on) => selection.setAll(names, on)}
           label={t("common.selectAll")}
         />
-        <span className="text-[11px] text-white/50">
+        <span className="text-[13px] text-white/50">
           {t("common.selected", { count: selection.count })}
         </span>
         <Button
@@ -82,7 +82,7 @@ export function FoldersTab({ device, onDone }: { device: DeviceEntry; onDone: ()
               <Checkbox
                 checked={selection.has(name)}
                 onChange={() => selection.toggle(name)}
-                label={<span className="text-xs text-white">{name}</span>}
+                label={<span className="text-white">{name}</span>}
               />
             </li>
           ))}

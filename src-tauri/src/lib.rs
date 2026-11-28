@@ -15,8 +15,9 @@ use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 use tauri_specta::{Builder, collect_commands, collect_events};
 
 use features::{
-    backup, debloat, debugging, device, files, local_files, logcat, packages, performance,
-    phone_jobs, phone_requests, settings, sideload, speed, system_backup, terminal, wireless,
+    app_icons, backup, debloat, debugging, device, files, local_files, logcat, packages,
+    performance, phone_jobs, phone_requests, settings, sideload, speed, system_backup, terminal,
+    wireless,
 };
 
 pub fn specta_builder() -> Builder<Wry> {
@@ -28,14 +29,17 @@ pub fn specta_builder() -> Builder<Wry> {
             settings::open_log_dir,
             settings::reveal_path,
             settings::cancel_task,
+            settings::skip_task_item,
             tray::set_tray_labels,
             tray::quit_app,
             device::list_devices,
             device::get_device_details,
             device::check_device_root,
             device::reboot_device,
+            device::restart_system_ui,
             packages::list_device_apps,
             packages::get_app_sizes,
+            app_icons::load_app_icons,
             backup::list_backups,
             backup::start_backup,
             backup::start_restore,
@@ -51,6 +55,7 @@ pub fn specta_builder() -> Builder<Wry> {
             phone_requests::list_trusted_phones,
             phone_requests::forget_trusted_phone,
             phone_requests::cancel_phone_job,
+            phone_requests::skip_phone_job,
             phone_requests::is_easyandroid_ready,
             phone_requests::new_phone_to_trust,
             phone_requests::trust_phone,

@@ -13,7 +13,7 @@ use tauri::{AppHandle, State};
 
 use crate::adb::{Device, shell};
 use crate::error::{AppError, AppResult, ErrorCode};
-use crate::features::backup::manifest::DeviceSnapshot;
+use crate::features::backup::manifest::{self, DeviceSnapshot};
 use crate::features::settings::backup_root;
 use crate::state::{AppState, blocking};
 use crate::tasks::{Reporter, TaskHandle};
@@ -237,13 +237,13 @@ pub struct SystemReport {
     pub failed: Vec<SystemFailure>,
 }
 
-/// Whether `id` is a plain snapshot file name such as `system_20260101-100000.json`.
+/// Whether `id` names a snapshot: `<time of the operation>/system.json`, or a file such as
+/// `system_20260101-100000.json` that was made before operations had folders.
 pub fn is_file_name(id: &str) -> bool {
-    id.starts_with("system_")
-        && id.ends_with(".json")
-        && id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+    match id.split_once('/') {
+        Some((batch, file)) => manifest::is_segment(batch) && file == "system.json",
+        None => manifest::is_segment(id) && id.starts_with("system_") && id.ends_with(".json"),
+    }
 }
 
 /// Snapshots in the backup folder, newest first.
@@ -251,14 +251,20 @@ pub fn list(root: &Path) -> Vec<SystemSummary> {
     let Ok(entries) = std::fs::read_dir(root) else {
         return Vec::new();
     };
-    let mut found: Vec<SystemSummary> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let id = entry.file_name().to_string_lossy().into_owned();
+    let ids = entries.flatten().map(|entry| {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if entry.path().is_dir() {
+            format!("{name}/system.json")
+        } else {
+            name
+        }
+    });
+    let mut found: Vec<SystemSummary> = ids
+        .filter_map(|id| {
             if !is_file_name(&id) {
                 return None;
             }
-            let snapshot = parse(&std::fs::read_to_string(entry.path()).ok()?).ok()?;
+            let snapshot = parse(&std::fs::read_to_string(root.join(&id)).ok()?).ok()?;
             Some(SystemSummary {
                 id,
                 created_at: snapshot.created_at,

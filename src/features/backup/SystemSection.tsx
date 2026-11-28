@@ -114,11 +114,11 @@ export function SystemSection({ device }: { device: DeviceEntry | null }) {
         {snapshots.data.map((snapshot) => (
           <li key={snapshot.id} className="flex items-center gap-4 border-b border-white/5 py-2">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs text-white">
+              <p className="truncate  text-white">
                 {formatDate(snapshot.createdAt, i18n.language)}
                 {snapshot.deviceModel && ` | ${snapshot.deviceModel}`}
               </p>
-              <p className="truncate text-[11px] text-white/40">
+              <p className="truncate text-[13px] text-white/40">
                 {t("backup.system.summary", {
                   settings: snapshot.settingsCount,
                   roles: snapshot.rolesCount,

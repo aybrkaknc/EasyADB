@@ -17,12 +17,12 @@ export function PhoneNoticeBell() {
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
         aria-label={t("notice.bell")}
-        className="relative flex size-8 items-center justify-center text-neon/70 transition-colors hover:text-neon"
+        className="relative flex size-8 items-center justify-center text-neon/70 transition-colors hover:bg-neon/10 hover:text-neon"
       >
-        <span className="relative flex size-4 items-center justify-center">
-          <Bell className="size-4" aria-hidden />
+        <span className="relative flex size-4.5 items-center justify-center">
+          <Bell className="size-4.5" aria-hidden />
           {count > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 text-[11px] leading-none font-medium text-neon">
+            <span className="absolute -top-1.5 -right-1.5 min-w-3.5 bg-neon px-1 text-center text-[9px] leading-[14px] font-semibold text-black [clip-path:polygon(0_0,100%_0,100%_70%,70%_100%,0_100%)]">
               {count}
             </span>
           )}
@@ -32,7 +32,7 @@ export function PhoneNoticeBell() {
         <DropdownMenu.Content
           align="end"
           sideOffset={6}
-          className="z-50 min-w-72 border border-neon/40 bg-panel p-1 text-xs shadow-xl"
+          className="z-50 min-w-72 border border-neon/40 bg-panel p-1  shadow-xl"
         >
           {count === 0 && <div className="px-3 py-2 text-white/50">{t("notice.none")}</div>}
           {count > 0 && (

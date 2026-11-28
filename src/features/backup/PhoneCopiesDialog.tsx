@@ -64,7 +64,7 @@ export function PhoneCopiesDialog({
         </>
       }
     >
-      <p className="text-sm">{t("phone.deleteBody", { count: copies.length })}</p>
+      <p>{t("phone.deleteBody", { count: copies.length })}</p>
       <ul className="flex flex-col gap-1 text-white/70">
         {copies.slice(0, SHOWN).map((c) => (
           <li key={c.id} className="truncate">

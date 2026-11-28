@@ -16,6 +16,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -173,10 +174,133 @@ pub fn safe_relative(stored: &str) -> AppResult<PathBuf> {
     }
 }
 
-/// Resolves a backup id (folder name) inside `root`.
+/// A single folder or file name of a backup. Shell commands quote it, so spaces and letters of
+/// any language are fine; what could leave the folder or is not allowed on Windows is not.
+pub fn is_segment(name: &str) -> bool {
+    !matches!(name, "" | "." | "..")
+        && !name
+            .chars()
+            .any(|c| c.is_control() || "/\\:*?\"<>|".contains(c))
+}
+
+/// A backup id: `<time of the operation>/<app or kind>`, or one name for a backup made before
+/// operations had folders of their own.
+pub fn is_id(id: &str) -> bool {
+    id.split('/').count() <= 2 && id.split('/').all(is_segment)
+}
+
+/// The folder that holds everything one backup operation makes.
+pub fn batch_name(time: &chrono::DateTime<chrono::Local>) -> String {
+    time.format("%Y-%m-%d_%H-%M-%S").to_string()
+}
+
+/// How long the app name in a folder name may be.
+const SHOWN_NAME: usize = 60;
+
+/// Parts of a package name that say nothing about the app.
+const GENERIC_PARTS: [&str; 12] = [
+    "com", "org", "net", "io", "de", "app", "android", "apps", "www", "co", "me", "dev",
+];
+
+/// The name for a package without a known one: "com.foo.my_app" -> "My App".
+fn pretty_package(package: &str) -> String {
+    let last = package
+        .rsplit('.')
+        .find(|part| !GENERIC_PARTS.contains(&part.to_ascii_lowercase().as_str()))
+        .or_else(|| package.rsplit('.').next())
+        .unwrap_or(package);
+    let mut out = String::new();
+    let mut previous = ' ';
+    for c in last.chars() {
+        let c = if matches!(c, '_' | '-') { ' ' } else { c };
+        if c.is_uppercase() && previous.is_lowercase() {
+            out.push(' ');
+        }
+        if !out.ends_with(|c: char| c.is_alphanumeric()) {
+            out.extend(c.to_uppercase());
+        } else {
+            out.push(c);
+        }
+        previous = c;
+    }
+    out
+}
+
+/// The folder of one app inside its operation: `<package> - <app name>`.
+pub fn entry_name(package: &str, label: Option<&str>) -> String {
+    let clean = |text: &str| -> String {
+        let kept: String = text
+            .chars()
+            .filter(|c| !c.is_control() && !"/\\:*?\"<>|".contains(*c))
+            .take(SHOWN_NAME)
+            .collect();
+        // Windows drops dots and spaces at the end of a name.
+        kept.trim().trim_end_matches(['.', ' ']).to_string()
+    };
+    let name = label
+        .map(clean)
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| clean(&pretty_package(package)));
+    if name.is_empty() {
+        package.to_string()
+    } else {
+        format!("{package} - {name}")
+    }
+}
+
+/// `parent/name`, or with a number added when that is taken.
+pub fn free_path(parent: &Path, name: &str) -> PathBuf {
+    let mut path = parent.join(name);
+    let mut n = 2;
+    while path.exists() {
+        path = parent.join(format!("{name} ({n})"));
+        n += 1;
+    }
+    path
+}
+
+/// The id of a backup folder inside `root`.
+pub fn id_of(root: &Path, dir: &Path) -> String {
+    dir.strip_prefix(root)
+        .unwrap_or(dir)
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Every folder that can be a backup, with its id: those in `root` and those one level down.
+pub fn candidates(root: &Path) -> Vec<(String, PathBuf)> {
+    let subfolders = |dir: &Path| -> Vec<PathBuf> {
+        fs::read_dir(dir)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let top = subfolders(root);
+    let inner: Vec<PathBuf> = top.iter().flat_map(|dir| subfolders(dir)).collect();
+    top.into_iter()
+        .chain(inner)
+        .map(|dir| (id_of(root, &dir), dir))
+        .collect()
+}
+
+/// Removes the folder of an operation once nothing is left in it.
+pub fn prune(root: &Path, dir: &Path) {
+    if let Some(parent) = dir.parent().filter(|p| *p != root) {
+        // Fails, as it should, when the folder is not empty.
+        let _ = fs::remove_dir(parent);
+    }
+}
+
+/// Resolves a backup id inside `root`.
 pub fn resolve(root: &Path, id: &str) -> AppResult<PathBuf> {
-    let single = Path::new(id).components().count() == 1;
-    if !single || id.contains(['/', '\\']) || id == "." || id == ".." {
+    if !is_id(id) {
         return Err(AppError::new(ErrorCode::InvalidPath, id));
     }
     let dir = root.join(id);
@@ -187,15 +311,13 @@ pub fn resolve(root: &Path, id: &str) -> AppResult<PathBuf> {
     }
 }
 
-pub fn folder_name(package: &str, time: &chrono::DateTime<chrono::Local>) -> String {
-    format!("{package}_{}", time.format("%Y%m%d-%H%M%S"))
-}
-
 #[derive(Debug, Clone, Serialize, Type, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupSummary {
     pub id: String,
     pub path: String,
+    /// The app's icon as a PNG data URL; none for backups made before icons were kept.
+    pub icon: Option<String>,
     pub package: String,
     pub label: Option<String>,
     pub version_name: Option<String>,
@@ -209,19 +331,25 @@ pub struct BackupSummary {
     pub device_model: String,
 }
 
+/// The icon saved with a backup, as a PNG data URL.
+fn icon_data(dir: &Path) -> Option<String> {
+    let png = fs::read(dir.join(super::icon::FILE)).ok()?;
+    Some(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(png)
+    ))
+}
+
 /// Lists valid backups under `root`, newest first. Invalid folders are skipped.
 pub fn list(root: &Path) -> Vec<BackupSummary> {
-    let Ok(entries) = fs::read_dir(root) else {
-        return Vec::new();
-    };
-    let mut backups: Vec<BackupSummary> = entries
-        .flatten()
-        .filter(|e| e.path().is_dir())
-        .filter_map(|e| {
-            let manifest = read(&e.path()).ok()?;
+    let mut backups: Vec<BackupSummary> = candidates(root)
+        .into_iter()
+        .filter_map(|(id, dir)| {
+            let manifest = read(&dir).ok()?;
             Some(BackupSummary {
-                id: e.file_name().to_string_lossy().into_owned(),
-                path: e.path().display().to_string(),
+                id,
+                path: dir.display().to_string(),
+                icon: icon_data(&dir),
                 has_obb: manifest.has(FileKind::Obb),
                 has_data: manifest.has_data(),
                 permission_count: manifest.permissions.iter().filter(|p| p.granted).count() as u32
@@ -292,7 +420,7 @@ mod tests {
             assert!(safe_relative(bad).is_err(), "{bad}");
         }
         let root = tempfile::tempdir().unwrap();
-        for bad in ["..", "a/b", "a\\b", "."] {
+        for bad in ["..", "a/b/c", "a\\b", ".", "a/..", "/a"] {
             assert_eq!(
                 resolve(root.path(), bad).unwrap_err().code,
                 ErrorCode::InvalidPath,
@@ -302,6 +430,39 @@ mod tests {
         assert_eq!(
             resolve(root.path(), "missing").unwrap_err().code,
             ErrorCode::NotFound
+        );
+    }
+
+    #[test]
+    fn groups_backups_by_the_operation() {
+        let root = tempfile::tempdir().unwrap();
+        let id = "2026-01-02_03-04-05/com.a - A";
+        let dir = root.path().join(id);
+        fs::create_dir_all(&dir).unwrap();
+        write(&dir, &sample("com.a")).unwrap();
+        assert_eq!(list(root.path())[0].id, id);
+        assert_eq!(resolve(root.path(), id).unwrap(), dir);
+        assert_eq!(
+            free_path(dir.parent().unwrap(), "com.a - A")
+                .file_name()
+                .unwrap(),
+            "com.a - A (2)"
+        );
+        fs::remove_dir_all(&dir).unwrap();
+        prune(root.path(), &dir);
+        assert!(!dir.parent().unwrap().exists() && root.path().exists());
+    }
+
+    #[test]
+    fn names_the_folder_of_an_app() {
+        assert_eq!(entry_name("com.a", Some("My: App?. ")), "com.a - My App");
+        assert_eq!(
+            entry_name("com.foo.my_app", None),
+            "com.foo.my_app - My App"
+        );
+        assert_eq!(
+            entry_name("com.a.fooBar", Some("..")),
+            "com.a.fooBar - Foo Bar"
         );
     }
 

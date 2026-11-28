@@ -9,13 +9,15 @@ use std::time::{Duration, Instant};
 use tauri::AppHandle;
 use tauri_specta::Event;
 
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, ErrorCode};
 use crate::events::{TaskProgress, TaskState};
 
 #[derive(Default)]
 pub struct TaskHandle {
     cancelled: AtomicBool,
     child: Mutex<Option<Child>>,
+    /// The item that is worked on, and whether the user asked to leave it out.
+    item: Mutex<(String, bool)>,
 }
 
 impl TaskHandle {
@@ -28,18 +30,53 @@ impl TaskHandle {
         self.cancel();
     }
 
-    /// Returns `Err(Cancelled)` once the task has been cancelled.
+    /// Returns `Err(Cancelled)` once the task has been cancelled, and `Err(Skipped)` while the
+    /// current item is being left out.
     pub fn check(&self) -> AppResult<()> {
         if self.is_cancelled() {
             Err(AppError::cancelled())
+        } else if self.is_skipped() {
+            Err(AppError::new(ErrorCode::Skipped, ""))
         } else {
             Ok(())
+        }
+    }
+
+    /// Names the item that starts now. A skip asked for an earlier one is forgotten.
+    pub fn begin_item(&self, item: &str) {
+        *self.item.lock().unwrap() = (item.to_string(), false);
+    }
+
+    pub fn is_skipped(&self) -> bool {
+        self.item.lock().unwrap().1
+    }
+
+    /// Leaves `item` out, if it is the one that runs. The task goes on with the next one.
+    pub fn skip(&self, item: &str) -> bool {
+        {
+            let mut current = self.item.lock().unwrap();
+            if item.is_empty() || current.0 != item {
+                return false;
+            }
+            current.1 = true;
+        }
+        self.kill();
+        true
+    }
+
+    fn kill(&self) {
+        if let Some(child) = self.child.lock().unwrap().as_mut() {
+            let _ = child.kill();
         }
     }
 
     /// Keeps a child process so cancelling the task kills it.
     pub fn attach(&self, child: Child) {
         *self.child.lock().unwrap() = Some(child);
+        // Asked for while the process was being started.
+        if self.is_cancelled() || self.is_skipped() {
+            self.kill();
+        }
     }
 
     pub fn detach(&self) -> Option<Child> {
@@ -56,9 +93,7 @@ impl TaskHandle {
 
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
-        if let Some(child) = self.child.lock().unwrap().as_mut() {
-            let _ = child.kill();
-        }
+        self.kill();
     }
 }
 
@@ -85,6 +120,14 @@ impl TaskRegistry {
             }
             None => false,
         }
+    }
+
+    pub fn skip(&self, id: &str, item: &str) -> bool {
+        self.tasks
+            .lock()
+            .unwrap()
+            .get(id)
+            .is_some_and(|handle| handle.skip(item))
     }
 
     /// Cancels everything that runs, before the app ends.
@@ -167,7 +210,8 @@ impl Reporter {
     pub fn finish(&self, result: &AppResult<impl Sized>) {
         let state = match result {
             Ok(_) => TaskState::Done,
-            Err(err) if err.code == crate::error::ErrorCode::Cancelled => TaskState::Cancelled,
+            Err(err) if err.code == ErrorCode::Cancelled => TaskState::Cancelled,
+            Err(err) if err.code == ErrorCode::Skipped => TaskState::Skipped,
             Err(_) => TaskState::Failed,
         };
         self.emit(state, "", "", 0.0, 0.0);
@@ -191,6 +235,22 @@ impl Reporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skips_only_the_item_that_runs() {
+        let task = TaskHandle::default();
+        assert!(!task.skip(""));
+        task.begin_item("a");
+        assert!(!task.skip("b"));
+        assert!(task.check().is_ok());
+        assert!(task.skip("a"));
+        assert_eq!(task.check().unwrap_err().code, ErrorCode::Skipped);
+        task.begin_item("b");
+        assert!(task.check().is_ok());
+        task.skip("b");
+        task.cancel();
+        assert_eq!(task.check().unwrap_err().code, ErrorCode::Cancelled);
+    }
 
     #[test]
     fn the_same_step_is_reported_now_and_then() {
