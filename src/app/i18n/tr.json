@@ -134,6 +134,7 @@
     "wireless": "Telefonu bağlamak ve ayarlamak için Ayarlar > Hata ayıklama sekmesine bakın."
   },
   "errors": {
+    "skipped": "Atlandı.",
     "adb_missing": "ADB uygulamanın yanında bulunamadı.",
     "adb_failed": "adb komutu başarısız oldu.",
     "device_not_found": "Cihaz bulunamadı. Hâlâ bağlı mı?",
@@ -231,10 +232,12 @@
     },
     "quick": {
       "title": "Hızlı işlemler",
-      "backup": "Yedekle",
-      "debloat": "Debloat",
-      "files": "Dosya Yöneticisi",
-      "settings": "Ayarlar"
+      "reboot": "Yeniden başlat",
+      "recovery": "Recovery",
+      "fastboot": "Fastboot",
+      "debugOff": "Hata Ayıklamayı Kapat",
+      "debugOffConfirm": "Kablosuz ve USB hata ayıklama kapatılsın mı? Telefonla bağlantı kopar; tekrar açmak için telefonda işlem gerekir.",
+      "systemUi": "Sistem arayüzünü yeniden başlat"
     }
   },
   "backup": {
@@ -253,7 +256,9 @@
       "obb": "OBB",
       "data": "Veri",
       "external": "Harici veri",
-      "needsRoot": "root gerekir"
+      "obbHint": "Uygulamanın büyük ek dosyaları: oyun grafikleri, sesler, ek içerik. Olmadan bazı uygulamalar açılmaz.",
+      "dataHint": "Uygulamanın kendi verisi: oturum, ayarlar, ilerleme, veritabanları. Root gerekir.",
+      "externalHint": "Uygulamanın dış depolamadaki dosyaları: indirilenler, medya, bazı oyun kayıtları. Root gerekir."
     },
     "start": "{{count}} uygulamayı yedekle",
     "estimate": "Tahmini boyut: {{size}}",
@@ -305,7 +310,6 @@
     },
     "root": {
       "checking": "Root kontrol ediliyor...",
-      "available": "Root var: uygulama verisi kopyalanabilir.",
       "missing": "Root yok veya izin reddedildi. Uygulama verisi kopyalanamaz, yalnızca uygulamanın kendisi işlenir. Cihaz sorduğunda \"Shell\" için root iznini verin.",
       "recheck": "Root'u tekrar kontrol et"
     },
@@ -319,8 +323,7 @@
       "send": "Telefona gönder"
     },
     "phoneData": {
-      "title": "Telefonun aldığı yedekler",
-      "hint": "Bu yedekleri telefondaki EasyAndroid root ile alır, bu bilgisayar onları kopyalar. Telefon çalışırken EasyAndroid'i açabilir.",
+      "title": "Telefon verileri",
       "system": "Sistem ayarları",
       "missing": "Bu telefonda EasyAndroid kurulu değil.",
       "start": "Telefondan {{count}} yedek iste"
@@ -407,7 +410,6 @@
       "tcpNote": "TCP modu telefon yeniden başlayana kadar açık kalır. Yalnızca güvendiğiniz ağda kullanın."
     },
     "wireless": {
-      "phones": "Telefonlar",
       "empty": "Henüz eşleşmiş telefon yok.",
       "connect": "Bağlan",
       "forget": "Unut",
@@ -556,6 +558,9 @@
     "battery": "Pil",
     "temperature": "Sıcaklık",
     "storage": "Depolama",
+    "used": "Kullanılan",
+    "free": "Boş",
+    "noStorage": "Depolama bilgisi alınamadı.",
     "load": "Yük",
     "voltage": "Voltaj",
     "plugged": "Şarja takılı",
@@ -625,10 +630,16 @@
       "label": "Ayar bölümleri",
       "app": "Uygulama",
       "backup": "Yedekleme",
-      "phones": "Telefonlar",
+      "phones": "Güvenilen Cihazlar",
       "connection": "Bağlantı",
       "diagnostics": "Tanılama",
-      "about": "Hakkında"
+      "about": "Hakkında",
+      "groups": {
+        "general": "Genel",
+        "debugging": "Hata ayıklama",
+        "tools": "Araçlar"
+      },
+      "speed": "Hız Testi"
     },
     "autoConnect": "Eşleşmiş telefon ağda görününce bağlan"
   },
@@ -640,6 +651,9 @@
     "never": "Bir daha sorma"
   },
   "job": {
+    "retryRest": "Eksikleri yeniden dene",
+    "skippedCount": "{{count}} atlandı",
+    "skip": "Bunu atla",
     "title": {
       "app": "Uygulama yedeği",
       "folders": "Klasör yedeği",
@@ -666,6 +680,7 @@
     "ok": "Tamam",
     "kept": "Biten {{count}} yedek saklandı. Yalnızca yarım kalan silindi.",
     "state": {
+      "skipped": "Atlandı",
       "waiting": "Denenmedi",
       "running": "Sürüyor",
       "done": "Tamamlandı",
@@ -674,6 +689,7 @@
       "cancelled": "İptal edildi"
     },
     "outcome": {
+      "skipped": "Atlandı",
       "done": "Tamamlandı",
       "warning": "Uyarıyla tamamlandı",
       "incomplete": "Tamamlanmadı",
@@ -691,12 +707,14 @@
       "invalid": "İstek kabul edilemedi."
     },
     "note": {
+      "skipped": "Atlandı.",
       "dataSkipped": "Uygulama verisi yedeklenmedi.",
       "dataFailed": "Uygulama verisi okunamadı: {{detail}}"
     },
     "backingUp": "Yedekleniyor...",
     "absent": "{{text}} - yok",
     "result": {
+      "skipped": "Yedek alınmadı",
       "done": "Yedek tamamlandı",
       "warning": "Yedek uyarılarla tamamlandı",
       "incomplete": "Yedek tamamlanmadı",
@@ -785,5 +803,8 @@
     "total": "Toplam: {{size}}",
     "remove": "{{name}} öğesini çıkar",
     "sameName": "Seçili başka bir öğenin adı da {{name}}. İkisi aynı klasöre gidemez."
+  },
+  "root": {
+    "mark": "Telefonda root erişimi gerektirir."
   }
 }

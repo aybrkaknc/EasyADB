@@ -134,6 +134,7 @@
     "wireless": "To connect and set up a phone, see Settings > Debugging."
   },
   "errors": {
+    "skipped": "Skipped.",
     "adb_missing": "ADB was not found next to the application.",
     "adb_failed": "The adb command failed.",
     "device_not_found": "The device was not found. Is it still connected?",
@@ -231,10 +232,12 @@
     },
     "quick": {
       "title": "Quick actions",
-      "backup": "Back up",
-      "debloat": "Debloat",
-      "files": "File manager",
-      "settings": "Settings"
+      "reboot": "Restart",
+      "recovery": "Recovery",
+      "fastboot": "Fastboot",
+      "debugOff": "Turn Off Debugging",
+      "debugOffConfirm": "Turn off wireless and USB debugging? The phone disconnects; turning it back on needs action on the phone.",
+      "systemUi": "Restart system UI"
     }
   },
   "backup": {
@@ -253,7 +256,9 @@
       "obb": "OBB",
       "data": "Data",
       "external": "External data",
-      "needsRoot": "needs root"
+      "obbHint": "Large extra files of the app: game graphics, sounds, extra content. Without them some apps do not start.",
+      "dataHint": "The app's own data: sign-in, settings, progress, databases. Needs root.",
+      "externalHint": "The app's files on shared storage (Android/data): downloads, media, some game saves. Needs root."
     },
     "start": "Back up {{count}} apps",
     "estimate": "Estimated size: {{size}}",
@@ -305,7 +310,6 @@
     },
     "root": {
       "checking": "Checking root...",
-      "available": "Root available: app data can be copied.",
       "missing": "No root, or root was denied. App data cannot be copied, only the app itself. When the device asks, allow root for \"Shell\".",
       "recheck": "Check root again"
     },
@@ -319,8 +323,7 @@
       "send": "Send to phone"
     },
     "phoneData": {
-      "title": "Made by the phone",
-      "hint": "EasyAndroid on the phone makes these backups as root, and this PC copies them. The phone may open EasyAndroid while it works.",
+      "title": "Phone data",
       "system": "System settings",
       "missing": "EasyAndroid is not installed on this phone.",
       "start": "Ask the phone for {{count}} backups"
@@ -407,7 +410,6 @@
       "tcpNote": "TCP mode stays on until the phone restarts. Use it only on a network you trust."
     },
     "wireless": {
-      "phones": "Phones",
       "empty": "No paired phone yet.",
       "connect": "Connect",
       "forget": "Forget",
@@ -556,6 +558,9 @@
     "battery": "Battery",
     "temperature": "Temperature",
     "storage": "Storage",
+    "used": "Used",
+    "free": "Free",
+    "noStorage": "Storage information unavailable.",
     "load": "Load",
     "voltage": "Voltage",
     "plugged": "Plugged in",
@@ -625,10 +630,16 @@
       "label": "Settings sections",
       "app": "Application",
       "backup": "Backups",
-      "phones": "Phones",
+      "phones": "Trusted devices",
       "connection": "Connection",
       "diagnostics": "Diagnostics",
-      "about": "About"
+      "about": "About",
+      "groups": {
+        "general": "General",
+        "debugging": "Debugging",
+        "tools": "Tools"
+      },
+      "speed": "Speed test"
     },
     "autoConnect": "Connect paired phones when they show up on the network"
   },
@@ -640,6 +651,9 @@
     "never": "Never ask"
   },
   "job": {
+    "retryRest": "Retry the missing ones",
+    "skippedCount": "{{count}} skipped",
+    "skip": "Skip this",
     "title": {
       "app": "App backup",
       "folders": "Folder backup",
@@ -666,6 +680,7 @@
     "ok": "OK",
     "kept": "{{count}} finished backups were kept. Only the unfinished one was removed.",
     "state": {
+      "skipped": "Skipped",
       "waiting": "Not tried",
       "running": "In progress",
       "done": "Done",
@@ -674,6 +689,7 @@
       "cancelled": "Cancelled"
     },
     "outcome": {
+      "skipped": "Skipped",
       "done": "Completed",
       "warning": "Completed with warnings",
       "incomplete": "Not completed",
@@ -691,12 +707,14 @@
       "invalid": "The request could not be accepted."
     },
     "note": {
+      "skipped": "Skipped.",
       "dataSkipped": "App data was not backed up.",
       "dataFailed": "App data could not be read: {{detail}}"
     },
     "backingUp": "Backing up...",
     "absent": "{{text}} - none",
     "result": {
+      "skipped": "No backup was made",
       "done": "Backup completed",
       "warning": "Backup completed with warnings",
       "incomplete": "Backup not completed",
@@ -785,5 +803,8 @@
     "total": "Total: {{size}}",
     "remove": "Remove {{name}}",
     "sameName": "Another selected item is also named {{name}}. Both cannot go to the same folder."
+  },
+  "root": {
+    "mark": "Needs root access on the phone."
   }
 }
