@@ -45,6 +45,8 @@ data class PcStatus(
     val notes: List<String> = emptyList(),
     /** The steps of this item that moved something. Null from an EasyADB that does not say. */
     val seen: List<String>? = null,
+    /** Whether the PC can leave out the app it works on. False from an older EasyADB. */
+    val skippable: Boolean = false,
 ) {
     val finished get() = state == "done" || state == "failed" || state == "rejected" || state == "cancelled"
 }
@@ -70,6 +72,9 @@ data class PcJob(
     val names: List<String> = emptyList(),
     val target: String = "",
     val bytes: Long = 0,
+    /** For `watch`, a backup of the PC: the apps in [names], empty for folders, and their parts. */
+    val packages: List<String> = emptyList(),
+    val parts: List<String> = emptyList(),
     /** The PC that asks, and what it calls itself. */
     val pc: String = "",
     val pcName: String = "",
@@ -89,6 +94,9 @@ data class PcProgress(
     val total: Long = 0,
     /** Counts up while the PC is there. */
     val beat: Long = 0,
+    /** For `watch`: the step of the current item, and how the items before it ended. */
+    val stage: String = "",
+    val results: List<String> = emptyList(),
 )
 
 /**
@@ -151,6 +159,7 @@ class PcLink(
         shell.run("rm -f ${q("$BOX/status.json")}")
         write("request.json", JSON.encodeToString(PcRequest.serializer(), request.copy(created = clock(), phone = serial())))
         task.progress(Stage.TRANSFER)
+        var skipAsked = false
         try {
             while (true) {
                 if (task.cancelled()) {
@@ -158,8 +167,14 @@ class PcLink(
                     write("cancel", request.id)
                     throw AppException(ErrorCode.CANCELLED)
                 }
+                if (task.skipRequested() && !skipAsked) {
+                    // The PC answers with the end of this request.
+                    write("skip", request.id)
+                    skipAsked = true
+                }
                 val status = status(request.id)
                 if (status != null) {
+                    task.skippable(status.state == "running" && status.skippable)
                     if (status.state == "running") {
                         task.step(status.item)
                         status.seen?.let { names -> task.seen(names.map(::stageOf).toSet()) }
@@ -182,7 +197,9 @@ class PcLink(
         "rejected" -> throw AppException(
             if (status.error == "expired") ErrorCode.PC_EXPIRED else ErrorCode.PC_REJECTED, status.error.orEmpty(),
         )
-        else -> throw AppException(ErrorCode.PC_FAILED, status.error.orEmpty())
+        else -> throw AppException(
+            if (status.error == "skipped") ErrorCode.SKIPPED else ErrorCode.PC_FAILED, status.error.orEmpty(),
+        )
     }
 
     private fun status(id: String): PcStatus? {
@@ -241,6 +258,9 @@ class PcLink(
 
     /** True when the PC asked to stop the job [id] it left. */
     fun cancelRequested(id: String): Boolean = read("job-cancel") == id
+
+    /** Asks the PC to leave [packageName] out of the backup that the job [id] shows. */
+    fun skip(id: String, packageName: String) = write("job-skip", "$id $packageName")
 
     /** Takes the job off the shelf so that it runs once. */
     fun takeJob() {

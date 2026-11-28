@@ -2,7 +2,7 @@ package com.aybrkaknc.easyandroid.core
 
 enum class ErrorCode {
     NO_ROOT, INVALID_INPUT, NOT_FOUND, NO_SPACE, BACKUP_INVALID, INTEGRITY, INSTALL_FAILED,
-    COMMAND_FAILED, PROTECTED, CANCELLED, UNSUPPORTED,
+    COMMAND_FAILED, PROTECTED, CANCELLED, SKIPPED, UNSUPPORTED,
 
     /** EasyADB is not looking at this phone, or the PC was lost, refused or failed. */
     PC_MISSING, PC_LOST, PC_REJECTED, PC_FAILED,
@@ -45,6 +45,14 @@ object Sh {
             name.any { it == '/' || it == '\\' || it.isISOControl() }
         if (bad) throw AppException(ErrorCode.INVALID_INPUT, name)
         return name
+    }
+
+    /** A backup id: `<operation>/<name>`, or one name for a backup made before operations had folders. */
+    fun checkId(id: String): String {
+        val parts = id.split('/')
+        if (parts.size > 2) throw AppException(ErrorCode.INVALID_INPUT, id)
+        parts.forEach(::checkName)
+        return id
     }
 
     /** A relative path inside a backup folder. */

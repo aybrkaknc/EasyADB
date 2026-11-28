@@ -8,6 +8,7 @@ import com.aybrkaknc.easyandroid.core.SuRoot
 import com.aybrkaknc.easyandroid.job.PcJobs
 import com.aybrkaknc.easyandroid.job.UiText
 import com.aybrkaknc.easyandroid.job.errorText
+import com.aybrkaknc.easyandroid.core.IconExport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -40,6 +41,8 @@ class MainViewModel : ViewModel() {
             root.value = if (granted) RootState.GRANTED else RootState.MISSING
             if (granted) {
                 refresh()
+                // The icons the PC shows in the backup list. Only a copy for the PC, so a failure is not news.
+                withContext(Dispatchers.IO) { runCatching { IconExport.run(Env.app, SuRoot) } }
                 // The PC may have left a job while the app was closed.
                 withContext(Dispatchers.IO) { runCatching { PcJobs.runPending(Env.app) } }
             }
