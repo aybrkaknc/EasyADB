@@ -11,6 +11,7 @@ const cancelTask = vi.fn();
 const cancelPhoneJob = vi.fn<(...args: unknown[]) => Promise<null>>();
 let devices: { serial: string; state: string }[] = [];
 let activity: { asks: unknown[]; jobs: unknown[] } = { asks: [], jobs: [] };
+const skipPhoneJob = vi.fn<(...args: unknown[]) => Promise<null>>(() => Promise.resolve(null));
 const listen = () => Promise.resolve(() => {});
 
 vi.mock("../../bindings", () => ({
@@ -19,6 +20,7 @@ vi.mock("../../bindings", () => ({
     answerPhoneRequest: (...args: unknown[]) => answer(...args),
     cancelTask: (id: string) => cancelTask(id),
     cancelPhoneJob: (...args: unknown[]) => cancelPhoneJob(...args),
+    skipPhoneJob: (...args: unknown[]) => skipPhoneJob(...args),
     listDevices: () => Promise.resolve(devices),
     getDeviceDetails: () => Promise.resolve({ marketName: "" }),
     phoneActivity: () => Promise.resolve(activity),
@@ -260,6 +262,32 @@ describe("a job of this PC", () => {
       "Cancelled on the phone.",
     ]);
     expect((await reasons({ code: "phone_rejected", detail: "" }))[0]).toBe("rejected");
+  });
+});
+
+describe("a skipped app", () => {
+  it("leaves out the running one and says so in the result", async () => {
+    renderWithProviders(<JobHost />);
+    act(() => onPhoneJob(job({ size: 2 })));
+    await userEvent.click(await screen.findByRole("button", { name: "Skip this" }));
+    expect(skipPhoneJob).toHaveBeenCalledWith("P", "b", "com.foo.bar");
+    expect(screen.getByRole("button", { name: "Skip this" })).toBeDisabled();
+    act(() => onPhoneJob(job({ size: 2, state: "skipped" })));
+    expect(screen.getByRole("button", { name: "Skip this" })).toBeDisabled();
+    act(() => {
+      onPhoneJob(job({ size: 2, index: 1, id: "r2", names: ["com.foo.two"] }));
+      onPhoneJob(job({ size: 2, index: 1, id: "r2", state: "done" }));
+      end("finished");
+    });
+    expect(await screen.findByText("Backup completed with warnings")).toBeInTheDocument();
+    expect(screen.getByText("1 / 2 apps backed up, 1 skipped")).toBeInTheDocument();
+  });
+
+  it("makes no backup when it was the only one", () => {
+    onPhoneJob(job());
+    onPhoneJob(job({ state: "skipped" }));
+    end("finished");
+    expect(state().results[0]).toMatchObject({ outcome: "skipped", folder: false });
   });
 });
 

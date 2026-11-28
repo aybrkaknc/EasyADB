@@ -148,7 +148,7 @@ function Logcat({ device, connected }: { device: DeviceEntry; connected: boolean
             title={t(`logcat.level.${level}`)}
             onClick={() => toggleLevel(level)}
             className={cn(
-              "w-7 border py-0.5 text-[11px]",
+              "w-7 border py-0.5 text-[13px]",
               levels.has(level)
                 ? cn("border-current", LEVEL_COLOR[level])
                 : "border-white/10 text-white/25",
@@ -174,17 +174,17 @@ function Logcat({ device, connected }: { device: DeviceEntry; connected: boolean
           onChange={(e) => setSearch(e.target.value)}
         />
         {compiled === "invalid" && (
-          <span className="text-[11px] text-danger">{t("logcat.invalidRegex")}</span>
+          <span className="text-[13px] text-danger">{t("logcat.invalidRegex")}</span>
         )}
         <Checkbox checked={follow} onChange={setFollow} label={t("logcat.autoscroll")} />
         {recording && (
-          <span className="truncate text-[11px] text-warn">
+          <span className="truncate text-[13px] text-warn">
             {t("logcat.recording", { path: recording })}
           </span>
         )}
       </div>
       <Virtuoso
-        className="flex-1 border-t border-line bg-black/80 font-mono text-[11px]"
+        className="flex-1 border-t border-line bg-black/80 font-mono text-[13px]"
         data={visible}
         followOutput={follow ? "auto" : false}
         itemContent={(_, line) => (

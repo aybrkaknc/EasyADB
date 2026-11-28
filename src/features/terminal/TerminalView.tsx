@@ -21,7 +21,7 @@ interface Line {
 
 const MAX_LINES = 5000;
 
-export function TerminalTab() {
+export function TerminalTab({ active = true }: { active?: boolean }) {
   const { t } = useTranslation();
   const feedback = useFeedback();
   const { selected } = useDevices();
@@ -34,10 +34,10 @@ export function TerminalTab() {
   useHold(taskId !== null);
   const nextId = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  // The prompt is back after each run, so the typing goes on at once.
+  // The prompt is back after each run, so the typing goes on at once. Also when its tab is opened.
   useEffect(() => {
-    if (!taskId) inputRef.current?.focus();
-  }, [taskId]);
+    if (active && !taskId) inputRef.current?.focus();
+  }, [active, taskId]);
   const packages = useQuery({
     queryKey: ["apps", serial],
     queryFn: () => commands.listDeviceApps(serial!),
@@ -134,9 +134,9 @@ export function TerminalTab() {
           {t("terminal.export")}
         </Button>
       </div>
-      {!serial && <p className="px-6 pb-1 text-[11px] text-warn/80">{t("terminal.noDevice")}</p>}
+      {!serial && <p className="px-6 pb-1 text-[13px] text-warn/80">{t("terminal.noDevice")}</p>}
       <div
-        className="flex min-h-0 flex-1 flex-col bg-black/80 font-mono text-xs"
+        className="flex min-h-0 flex-1 flex-col bg-black/80 font-mono "
         onClick={focusPrompt}
       >
         <Virtuoso

@@ -205,7 +205,7 @@ function Debloater({ device }: { device: DeviceEntry }) {
           label={t("common.selectAll")}
         />
         {selection.count > 0 && (
-          <span className="text-[11px] text-white/50">
+          <span className="text-[13px] text-white/50">
             {t("common.selected", { count: selection.count })}
           </span>
         )}
@@ -280,8 +280,8 @@ function Debloater({ device }: { device: DeviceEntry }) {
                     )}
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs text-white">{appName(item.app)}</p>
-                      <p className="truncate text-[11px] text-white/40">{item.app.package}</p>
+                      <p className="truncate  text-white">{appName(item.app)}</p>
+                      <p className="truncate text-[13px] text-white/40">{item.app.package}</p>
                     </div>
                     {item.info ? (
                       <Badge tone={REMOVAL_TONE[item.info.removal]}>

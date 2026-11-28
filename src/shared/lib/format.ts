@@ -34,9 +34,14 @@ export function appName(app: { label?: string | null; package: string }): string
   return app.label ?? prettyPackage(app.package);
 }
 
+/** Parts of a package name that say nothing about the app: "trendyol.com" is Trendyol. */
+const GENERIC_PARTS = new Set(["com", "org", "net", "io", "de", "app", "android", "apps", "www", "co", "me", "dev"]);
+
 /** Readable fallback name for a package without a known label: "com.foo.my_app" -> "My App". */
 export function prettyPackage(pkg: string): string {
-  const last = pkg.split(".").pop() ?? pkg;
+  const parts = pkg.split(".");
+  const last =
+    [...parts].reverse().find((p) => !GENERIC_PARTS.has(p.toLowerCase())) ?? parts.at(-1) ?? pkg;
   return last
     .replace(/[_-]+/g, " ")
     .replace(/([a-z])([A-Z])/g, "$1 $2")

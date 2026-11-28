@@ -46,7 +46,7 @@ function ChosenList({ items, onRemove }: { items: Chosen[]; onRemove?: (key: str
             <span className="min-w-0 flex-1 truncate" title={item.key}>
               {item.name}
             </span>
-            <span className="shrink-0 text-[11px] text-white/50 tabular-nums">
+            <span className="shrink-0 text-[13px] text-white/50 tabular-nums">
               {item.size === null ? "..." : formatBytes(item.size)}
             </span>
             {onRemove && (
@@ -61,7 +61,7 @@ function ChosenList({ items, onRemove }: { items: Chosen[]; onRemove?: (key: str
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[11px] text-white/60 tabular-nums">
+      <p className="mt-2 text-[13px] text-white/60 tabular-nums">
         {t("pick.total", { size: known ? formatBytes(total) : "..." })}
       </p>
     </section>

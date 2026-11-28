@@ -41,7 +41,7 @@ export function IconRail() {
                 <Icon className="size-5" />
               </span>
               {railOpen && (
-                <span className="truncate text-[11px] tracking-widest uppercase">{label}</span>
+                <span className="truncate text-[13px] tracking-widest uppercase">{label}</span>
               )}
             </button>
           );
@@ -53,7 +53,7 @@ export function IconRail() {
                 <Tooltip.Content
                   side="right"
                   sideOffset={8}
-                  className="z-50 border border-neon/40 bg-panel px-2 py-1 text-[11px]"
+                  className="z-50 border border-neon/40 bg-panel px-2 py-1 text-[13px]"
                 >
                   {label}
                 </Tooltip.Content>

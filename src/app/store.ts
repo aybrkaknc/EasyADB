@@ -4,7 +4,7 @@ export type ModuleId = "device" | "backup" | "restore" | "debloat" | "files" | "
 
 export const MODULES: ModuleId[] = ["device", "backup", "restore", "debloat", "files", "settings"];
 
-export const SETTINGS_TABS = ["general", "debugging", "terminal", "performance", "logcat"] as const;
+export const SETTINGS_TABS = ["general", "debugging", "terminal", "logcat"] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 

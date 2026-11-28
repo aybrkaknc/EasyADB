@@ -24,7 +24,14 @@ export type JobKind =
   | "push"
   | "deleteCopies";
 
-export type ItemState = "waiting" | "running" | "done" | "warning" | "failed" | "cancelled";
+export type ItemState =
+  | "waiting"
+  | "running"
+  | "done"
+  | "warning"
+  | "skipped"
+  | "failed"
+  | "cancelled";
 
 export interface JobItem {
   key: string;
@@ -73,9 +80,16 @@ export interface Job {
   cancelling: boolean;
   cancelled: boolean;
   cancel: () => void;
+  /** The package that can be left out now, for a job of a phone. Empty between two requests. */
+  target?: string;
+  /** The package the user asked to leave out. */
+  skipping?: string;
+  /** Leaves one app of an app backup out. */
+  skip?: (item: string) => void;
 }
 
-export type Outcome = "done" | "warning" | "incomplete" | "cancelled" | "rejected";
+/** `skipped`: the user left everything out, so nothing was made. */
+export type Outcome = "done" | "warning" | "skipped" | "incomplete" | "cancelled" | "rejected";
 
 export interface Result {
   id: string;
@@ -210,6 +224,18 @@ export function onProgress(p: TaskProgress, now = Date.now()) {
   if (p.state !== "running") return;
   const job = useJobs.getState().jobs.find((j) => j.taskId === p.taskId);
   if (!job) return;
+  if (p.stage === "skipped") {
+    patchJob(job.id, (j) => ({
+      ...j,
+      moved: movedBytes(j),
+      lane: null,
+      stage: "prepare",
+      items: j.items.map((i) =>
+        i.key === p.item ? { ...i, state: "skipped", note: t("job.note.skipped") } : i,
+      ),
+    }));
+    return;
+  }
   const done = p.current ?? 0;
   const total = p.total ?? 0;
   patchJob(job.id, (j) => {
@@ -245,7 +271,8 @@ function outcomeOf(items: JobItem[]): Outcome {
   if (items.some((i) => i.state === "failed" || i.state === "waiting" || i.state === "running")) {
     return "incomplete";
   }
-  return items.some((i) => i.state === "warning") ? "warning" : "done";
+  if (items.length > 0 && items.every((i) => i.state === "skipped")) return "skipped";
+  return items.some((i) => i.state === "warning" || i.state === "skipped") ? "warning" : "done";
 }
 
 function finish(
@@ -389,6 +416,7 @@ export function onPhoneJob(e: PhoneJobEvent, now = Date.now()) {
       cancelling: false,
       cancelled: false,
       cancel: () => void commands.cancelPhoneJob(e.phone, e.batch).catch(() => {}),
+      skip: (item) => void commands.skipPhoneJob(e.phone, e.batch, item).catch(() => {}),
     };
     useJobs.setState((s) => ({ jobs: [...s.jobs, job] }));
   }
@@ -402,12 +430,16 @@ export function onPhoneJob(e: PhoneJobEvent, now = Date.now()) {
         ? e.reason === "disconnected"
           ? t("job.reason.disconnected")
           : errorText(t, e.error)
-        : noteText(e.notes),
+        : e.state === "skipped"
+          ? t("job.note.skipped")
+          : noteText(e.notes),
   };
   if (e.kind === "speed" && e.state === "done") speeds.set(id, speedFrom(e.notes));
   patchJob(id, (j) => ({
     ...j,
     taskId: `phone-${e.id}`,
+    target: e.state === "running" ? (e.names[0] ?? "") : "",
+    skipping: undefined,
     parts: e.parts.length > 0 ? e.parts : j.parts,
     seen: e.state === "running" ? [] : j.seen,
     stage: e.state === "running" ? "prepare" : j.stage,
@@ -526,6 +558,7 @@ export async function runJob<T>(spec: JobSpec<T>): Promise<T | null> {
       patchJob(id, (j) => ({ ...j, cancelled: true }));
       void commands.cancelTask(taskId);
     },
+    skip: (item) => void commands.skipTaskItem(taskId, item).catch(() => {}),
   };
   useJobs.setState((s) => ({ jobs: [...s.jobs, job] }));
   const current = () => useJobs.getState().jobs.find((j) => j.id === id);

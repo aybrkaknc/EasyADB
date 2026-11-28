@@ -14,10 +14,10 @@ export function DebloatDetails({ item }: { item: DebloatApp | null }) {
   if (!item) return <p className="label p-4">{t("debloat.noInfo")}</p>;
   const { app, info } = item;
   return (
-    <div className="flex flex-col gap-3 p-4 text-xs">
+    <div className="flex flex-col gap-3 p-4 ">
       <div>
-        <p className="text-sm text-white">{appName(app)}</p>
-        <p className="break-all text-[11px] text-white/40">{app.package}</p>
+        <p className="text-white">{appName(app)}</p>
+        <p className="break-all text-[13px] text-white/40">{app.package}</p>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {info ? (
@@ -31,11 +31,11 @@ export function DebloatDetails({ item }: { item: DebloatApp | null }) {
       <p className="whitespace-pre-wrap text-white/80">
         {info?.description || t("debloat.noInfo")}
       </p>
-      {item.protected && <p className="text-[11px] text-warn/90">{t("debloat.protected")}</p>}
+      {item.protected && <p className="text-[13px] text-warn/90">{t("debloat.protected")}</p>}
       {info && info.neededBy.length > 0 && (
         <div>
           <p className="label mb-1">{t("debloat.neededBy")}</p>
-          <ul className="text-[11px] break-all text-warn/90">
+          <ul className="text-[13px] break-all text-warn/90">
             {info.neededBy.map((p) => (
               <li key={p}>{p}</li>
             ))}
@@ -45,7 +45,7 @@ export function DebloatDetails({ item }: { item: DebloatApp | null }) {
       {info && info.dependencies.length > 0 && (
         <div>
           <p className="label mb-1">{t("debloat.dependencies")}</p>
-          <ul className="text-[11px] break-all text-white/60">
+          <ul className="text-[13px] break-all text-white/60">
             {info.dependencies.map((p) => (
               <li key={p}>{p}</li>
             ))}

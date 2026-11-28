@@ -1,14 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
-import { Archive, Eraser, FolderOpen, Settings, Smartphone } from "lucide-react";
+import { LifeBuoy, PowerIcon, RefreshCw, Smartphone, TerminalSquare, Unplug } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { useAppStore } from "../../app/store";
-import { commands, type DeviceEntry } from "../../bindings";
+import { commands, type DeviceEntry, type RebootMode } from "../../bindings";
+import { useConfirm } from "../../shared/hooks/useConfirm";
+import { useFeedback } from "../../shared/hooks/useFeedback";
 import { Button } from "../../shared/ui/Button";
 import { DeviceGuard } from "../../shared/ui/DeviceGuard";
-import { Badge, Spinner } from "../../shared/ui/Feedback";
+import { Spinner } from "../../shared/ui/Feedback";
 import { ModuleHeader } from "../../shared/ui/ModuleHeader";
 import { KeyValue, Panel, PlainPanels } from "../../shared/ui/Panel";
+import { useDebugSettings } from "../debugging/shared";
+import {
+  HardwareSection,
+  NetworkSection,
+  PerformanceTiles,
+  StorageSection,
+} from "../performance/PerformanceView";
 
 function DeviceInfo({ device }: { device: DeviceEntry }) {
   const { t } = useTranslation();
@@ -44,35 +52,113 @@ function DeviceInfo({ device }: { device: DeviceEntry }) {
   );
 }
 
+/** Restart and maintenance actions for the selected phone. */
+function QuickActions({ device }: { device: DeviceEntry }) {
+  const { t } = useTranslation();
+  const confirm = useConfirm();
+  const feedback = useFeedback();
+  const { change } = useDebugSettings(device);
+  const ready = device.state === "device";
+
+  const reboot = async (mode: RebootMode, label: string) => {
+    if (
+      !(await confirm(
+        t("device.reboot.confirm", { device: device.model ?? device.serial, mode: label }),
+        false,
+      ))
+    )
+      return;
+    try {
+      await commands.rebootDevice(device.serial, mode, device.state === "bootloader");
+    } catch (error) {
+      feedback.failure(error);
+    }
+  };
+  const debugOff = async () => {
+    if (!(await confirm(t("device.quick.debugOffConfirm"), true, true))) return;
+    await change({ kind: "wireless", value: false });
+    await change({ kind: "usb_debugging_off" });
+  };
+  const systemUi = async () => {
+    try {
+      await commands.restartSystemUi(device.serial);
+    } catch (error) {
+      feedback.failure(error);
+    }
+  };
+
+  const actions = [
+    {
+      icon: PowerIcon,
+      label: t("device.quick.reboot"),
+      run: () => reboot("system", t("device.reboot.system")),
+      disabled: false,
+    },
+    {
+      icon: LifeBuoy,
+      label: t("device.quick.recovery"),
+      run: () => reboot("recovery", t("device.reboot.recovery")),
+      disabled: false,
+    },
+    {
+      icon: TerminalSquare,
+      label: t("device.quick.fastboot"),
+      run: () => reboot("bootloader", t("device.quick.fastboot")),
+      disabled: false,
+    },
+    { icon: RefreshCw, label: t("device.quick.systemUi"), run: systemUi, disabled: !ready },
+    {
+      icon: Unplug,
+      label: t("device.quick.debugOff"),
+      run: debugOff,
+      disabled: !ready,
+      danger: true,
+    },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+      {actions.map(({ icon: Icon, label, run, disabled, danger }) => (
+        <Button
+          key={label}
+          variant={danger ? "danger" : "ghost"}
+          onClick={() => void run()}
+          disabled={disabled}
+          className="h-auto flex-col py-4"
+        >
+          <Icon className="size-5" />
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 function DeviceActions({ device }: { device: DeviceEntry }) {
   const { t } = useTranslation();
-  const setModule = useAppStore((s) => s.setModule);
-  const tiles = [
-    { icon: Archive, label: t("device.quick.backup"), go: () => setModule("backup") },
-    { icon: Eraser, label: t("device.quick.debloat"), go: () => setModule("debloat") },
-    { icon: FolderOpen, label: t("device.quick.files"), go: () => setModule("files") },
-    { icon: Settings, label: t("device.quick.settings"), go: () => setModule("settings") },
-  ];
   return (
     <PlainPanels>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto p-6">
         {device.state === "device" && (
-          <Panel
-            title={t("device.info.title")}
-            actions={<Badge tone="neon">{t(`devices.kindLong.${device.kind}`)}</Badge>}
-          >
-            <DeviceInfo device={device} />
-          </Panel>
+          <>
+            <PerformanceTiles serial={device.serial} />
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
+              <Panel title={t("device.info.title")}>
+                <DeviceInfo device={device} />
+              </Panel>
+              <Panel title={t("performance.hardware.title")}>
+                <HardwareSection device={device} />
+              </Panel>
+              <Panel title={t("performance.network.title")}>
+                <NetworkSection serial={device.serial} />
+              </Panel>
+              <Panel title={t("performance.storage")}>
+                <StorageSection serial={device.serial} />
+              </Panel>
+            </div>
+          </>
         )}
         <Panel title={t("device.quick.title")}>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            {tiles.map(({ icon: Icon, label, go }) => (
-              <Button key={label} variant="ghost" onClick={go} className="h-auto flex-col py-4">
-                <Icon className="size-5" />
-                {label}
-              </Button>
-            ))}
-          </div>
+          <QuickActions device={device} />
         </Panel>
       </div>
     </PlainPanels>

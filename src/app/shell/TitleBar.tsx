@@ -56,7 +56,7 @@ export function TitleBar() {
       </div>
       <div data-tauri-drag-region className="flex flex-1 items-center gap-2 px-4">
         <span data-tauri-drag-region className="size-2 bg-neon" />
-        <span data-tauri-drag-region className="heading text-xs">
+        <span data-tauri-drag-region className="heading ">
           EasyADB
         </span>
       </div>

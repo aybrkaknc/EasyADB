@@ -112,7 +112,7 @@ function Menu({ entries, children }: { entries: () => MenuEntry[]; children: Rea
     <ContextMenu.Root onOpenChange={(open) => open && setShown(entries())}>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className="z-50 min-w-48 border border-neon/40 bg-panel p-1 text-xs shadow-xl">
+        <ContextMenu.Content className="z-50 min-w-48 border border-neon/40 bg-panel p-1  shadow-xl">
           {shown.map((entry) => (
             <ContextMenu.Item
               key={entry.label}
@@ -503,7 +503,7 @@ function Explorer({ device }: { device: DeviceEntry }) {
               <Spinner label={t("common.loading")} />
             </div>
           ) : files.error ? (
-            <p className="p-6 text-xs text-danger">
+            <p className="p-6  text-danger">
               {String((files.error as { detail?: string }).detail ?? files.error)}
             </p>
           ) : !sorted.length ? (
@@ -518,7 +518,7 @@ function Explorer({ device }: { device: DeviceEntry }) {
                   <div
                     onClick={() => (file.isDir ? go(file.path) : selection.toggle(file.path))}
                     className={cn(
-                      "grid cursor-pointer grid-cols-[24px_1fr_100px_220px] items-center gap-x-6 border-b border-white/5 px-6 py-1.5 text-xs hover:bg-neon/5",
+                      "grid cursor-pointer grid-cols-[24px_1fr_100px_220px] items-center gap-x-6 border-b border-white/5 px-6 py-1.5  hover:bg-neon/5",
                       selection.has(file.path) && "bg-neon/10",
                     )}
                   >

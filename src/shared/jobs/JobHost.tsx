@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert, CircleDashed, Loader, X } from "lucide-react";
+import { Check, CircleAlert, CircleDashed, Loader, SkipForward, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -54,6 +54,7 @@ const STATE_ICON = {
   running: Loader,
   done: Check,
   warning: CircleAlert,
+  skipped: SkipForward,
   failed: X,
   cancelled: X,
 } as const;
@@ -63,6 +64,7 @@ const STATE_TONE: Record<JobItem["state"], string> = {
   running: "text-neon",
   done: "text-neon/70",
   warning: "text-warn",
+  skipped: "text-warn",
   failed: "text-danger",
   cancelled: "text-white/50",
 };
@@ -80,7 +82,7 @@ function Line({ state, text, note }: { state: JobItem["state"]; text: string; no
         <span className="min-w-0 flex-1 truncate">{text}</span>
       </span>
       {note && (
-        <span className="pl-5.5 text-xs break-words whitespace-pre-wrap text-white/60">{note}</span>
+        <span className="pl-5.5  break-words whitespace-pre-wrap text-white/60">{note}</span>
       )}
     </li>
   );
@@ -119,7 +121,7 @@ function Subject({
           {position && <span className="shrink-0 tabular-nums">{position}</span>}
         </p>
       )}
-      <p className="text-sm text-white/50">{phone}</p>
+      <p className="text-white/50">{phone}</p>
     </div>
   );
 }
@@ -174,7 +176,7 @@ function AskDialog({ ask }: { ask: Ask }) {
         </>
       }
     >
-      <p className="text-sm">{t(`ask.body.${ask.kind}`, { count: ask.count })}</p>
+      <p>{t(`ask.body.${ask.kind}`, { count: ask.count })}</p>
       {names.length > 0 && (
         <ul className="flex flex-col gap-1 text-white/70">
           {names.map((name) => (
@@ -206,7 +208,7 @@ function LaneInfo({ lane }: { lane: Lane }) {
   return (
     <>
       <ProgressBar value={lane.total > 0 ? percent(lane.done, lane.total) : null} />
-      <p className="flex justify-between gap-3 text-xs text-white/60 tabular-nums">
+      <p className="flex justify-between gap-3  text-white/60 tabular-nums">
         <span>
           {t("job.amount", {
             percent: Math.floor(percent(lane.done, lane.total)),
@@ -231,7 +233,7 @@ function SpeedLanes({ job }: { job: Job }) {
         const lane = job.speed[key];
         return (
           <div key={key} className="flex flex-col gap-1.5">
-            <span className="text-sm">{t(`speed.${key}`)}</span>
+            <span>{t(`speed.${key}`)}</span>
             {lane ? (
               <LaneInfo lane={lane} />
             ) : (
@@ -272,6 +274,14 @@ function JobBlock({ job, now, onCancel }: { job: Job; now: number; onCancel: () 
   const active = job.items.find((i) => i.state === "running");
   const backup = isBackup(job.kind);
   const count = t("job.position", { index: position, size: job.size });
+  const target = job.target ?? active?.key;
+  const skip = () => {
+    if (!target) return;
+    useJobs.setState((s) => ({
+      jobs: s.jobs.map((j) => (j.id === job.id ? { ...j, skipping: target } : j)),
+    }));
+    job.skip?.(target);
+  };
   return (
     <section className="flex flex-col gap-3">
       {backup ? (
@@ -282,7 +292,7 @@ function JobBlock({ job, now, onCancel }: { job: Job; now: number; onCancel: () 
           device={job.device}
         />
       ) : (
-        <p className="text-sm text-white/80">{job.device}</p>
+        <p className="text-white/80">{job.device}</p>
       )}
       {job.kind === "speed" ? (
         <SpeedLanes job={job} />
@@ -299,12 +309,24 @@ function JobBlock({ job, now, onCancel }: { job: Job; now: number; onCancel: () 
         </>
       )}
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs text-white/50 tabular-nums">
+        <span className="text-white/50 tabular-nums">
           {t("job.elapsed", { time: clock((now - job.startedAt) / 1000) })}
         </span>
-        <Button variant="danger" size="sm" disabled={job.cancelling} onClick={onCancel}>
-          {t(job.cancelling ? "job.cancelling" : "task.cancel")}
-        </Button>
+        <div className="flex gap-2">
+          {job.kind === "app" && job.skip && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={job.cancelling || !target || job.skipping === target}
+              onClick={skip}
+            >
+              {t("job.skip")}
+            </Button>
+          )}
+          <Button variant="danger" size="sm" disabled={job.cancelling} onClick={onCancel}>
+            {t(job.cancelling ? "job.cancelling" : "task.cancel")}
+          </Button>
+        </div>
       </div>
     </section>
   );
@@ -385,6 +407,7 @@ function ProgressDialog({ jobs }: { jobs: Job[] }) {
 const OUTCOME_TONE: Record<Result["outcome"], string> = {
   done: "text-neon",
   warning: "text-warn",
+  skipped: "text-warn",
   incomplete: "text-danger",
   cancelled: "text-white/80",
   rejected: "text-warn",
@@ -402,12 +425,13 @@ function ResultDialog({ result }: { result: Result }) {
   const close = () => dismissResult(result.id);
   const kept = result.items.filter((i) => i.state === "done" || i.state === "warning").length;
   // Problems come first, so that a long list does not hide them.
-  const order = ["failed", "warning", "cancelled", "running", "waiting", "done"];
+  const order = ["failed", "warning", "skipped", "cancelled", "running", "waiting", "done"];
+  const skipped = result.items.filter((i) => i.state === "skipped").length;
   const items = [...result.items].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
 
   const backup = isBackup(result.kind);
   const kindTitle = result.kind ? t(`job.title.${result.kind}`) : t("job.request");
-  const summary =
+  const counted =
     result.total === 1
       ? result.items[0]?.name
       : result.total > 1 && backup
@@ -416,6 +440,10 @@ function ResultDialog({ result }: { result: Result }) {
             total: result.total,
           })
         : undefined;
+  const summary =
+    counted && result.total > 1 && skipped > 0
+      ? `${counted}, ${t("job.skippedCount", { count: skipped })}`
+      : counted;
 
   return (
     <Dialog
@@ -449,7 +477,7 @@ function ResultDialog({ result }: { result: Result }) {
                 result.retry?.();
               }}
             >
-              {t("job.retry")}
+              {t(skipped > 0 ? "job.retryRest" : "job.retry")}
             </Button>
           )}
           <Button onClick={close} autoFocus>
@@ -462,7 +490,7 @@ function ResultDialog({ result }: { result: Result }) {
         <Subject name={summary} serial={result.serial} device={result.device} />
       ) : (
         <>
-          <p className={cn("text-sm", OUTCOME_TONE[result.outcome])} role="status">
+          <p className={cn("", OUTCOME_TONE[result.outcome])} role="status">
             {t(`job.outcome.${result.outcome}`)}
           </p>
           <p className="text-white/60">{result.device}</p>
@@ -474,7 +502,7 @@ function ResultDialog({ result }: { result: Result }) {
           const mb = result.speed?.[key] ?? null;
           return (
             <div key={key} className="flex items-baseline justify-between gap-3">
-              <span className="text-sm">{t(`speed.${key === "toPc" ? "to_pc" : "to_phone"}`)}</span>
+              <span>{t(`speed.${key === "toPc" ? "to_pc" : "to_phone"}`)}</span>
               <span className="font-mono text-lg text-neon">
                 {mb === null
                   ? "-"
@@ -494,7 +522,7 @@ function ResultDialog({ result }: { result: Result }) {
         <p className="text-white/60">{t("job.kept", { count: kept })}</p>
       )}
       {result.seconds > 0 && !result.speed && (
-        <p className="text-xs text-white/50 tabular-nums">
+        <p className="text-white/50 tabular-nums">
           {t("job.took", { time: clock(result.seconds) })}
           {result.bytes > 0 && ` - ${formatBytes(result.bytes)}`}
         </p>
@@ -525,7 +553,7 @@ function QuitDialog() {
         </>
       }
     >
-      <p className="text-sm">{t("quit.body")}</p>
+      <p>{t("quit.body")}</p>
       <ul className="flex flex-col gap-1 text-white/70">
         {jobs.slice(0, SHOWN_ITEMS).map((j) => (
           <li key={j.id}>
@@ -573,7 +601,7 @@ function useResultEffects() {
       told.current.add(result);
       const what = result.kind ? t(`job.title.${result.kind}`) : t("job.request");
       announce(
-        result.outcome === "done" || result.outcome === "warning",
+        ["done", "warning", "skipped"].includes(result.outcome),
         `${what}: ${t(`job.outcome.${result.outcome}`)}`,
       );
       for (const key of QUERIES) void client.invalidateQueries({ queryKey: [key] });
