@@ -141,19 +141,21 @@ function DeviceActions({ device }: { device: DeviceEntry }) {
         {device.state === "device" && (
           <>
             <PerformanceTiles serial={device.serial} />
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               <Panel title={t("device.info.title")}>
                 <DeviceInfo device={device} />
               </Panel>
               <Panel title={t("performance.hardware.title")}>
                 <HardwareSection device={device} />
               </Panel>
-              <Panel title={t("performance.network.title")}>
-                <NetworkSection serial={device.serial} />
-              </Panel>
-              <Panel title={t("performance.storage")}>
-                <StorageSection serial={device.serial} />
-              </Panel>
+              <div className="flex min-w-0 flex-col gap-6">
+                <Panel title={t("performance.network.title")}>
+                  <NetworkSection serial={device.serial} />
+                </Panel>
+                <Panel title={t("performance.storage")}>
+                  <StorageSection serial={device.serial} />
+                </Panel>
+              </div>
             </div>
           </>
         )}
