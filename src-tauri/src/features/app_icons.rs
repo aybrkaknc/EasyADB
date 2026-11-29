@@ -1,4 +1,4 @@
-//! App icons for the Backup page. EasyAndroid writes the icon of every installed app to the
+//! App icons for the Backup page. EasyADB writes the icon of every installed app to the
 //! phone's mailbox. They are copied here once per version and kept, so that they are not pulled
 //! again for another phone, and the names show before the icons arrive.
 
@@ -15,7 +15,7 @@ use crate::adb::Device;
 use crate::error::AppResult;
 use crate::state::{AppState, blocking};
 
-/// Where EasyAndroid puts the icons, next to its other files.
+/// Where EasyADB puts the icons, next to its other files.
 const BOX: &str = "/data/local/tmp/easyandroid/icons";
 const INDEX: &str = "index.json";
 
@@ -47,7 +47,7 @@ fn read_index(dir: &Path, text: &str) -> Vec<Entry> {
 }
 
 /// Copies the icons of the phone that this PC does not have in their version yet. A phone without
-/// EasyAndroid has no icons; that is not an error.
+/// EasyADB has no icons; that is not an error.
 pub fn sync(device: Device, dir: &Path) -> AppResult<()> {
     fs::create_dir_all(dir)?;
     let remote = read_index(

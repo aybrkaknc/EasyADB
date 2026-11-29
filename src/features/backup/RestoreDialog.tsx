@@ -12,6 +12,7 @@ import { Button } from "../../shared/ui/Button";
 import { Checkbox } from "../../shared/ui/Controls";
 import { RootMark } from "../../shared/ui/RootMark";
 import { Dialog } from "../../shared/ui/Dialog";
+import { InfoTip } from "../../shared/ui/InfoTip";
 import { restoreWarnings } from "./report";
 import { RootStatus } from "./RootStatus";
 
@@ -32,12 +33,18 @@ export function RestoreDialog({
   const root = useRoot(serial);
   const [data, setData] = useState(backup.hasData);
   const dataOn = data && backup.hasData && root.isRoot;
+  const [external, setExternal] = useState(backup.hasExternal);
+  const externalOn = external && backup.hasExternal && root.isRoot;
+  const [media, setMedia] = useState(backup.hasMedia);
+  const mediaOn = media && backup.hasMedia && root.isRoot;
   const [permissions, setPermissions] = useState(backup.permissionCount > 0);
   const [verify, setVerify] = useState(settings.verifyHashOnRestore);
   const name = appName(backup);
 
   const start = async () => {
-    if (dataOn && !(await confirm(t("backup.restore.dataConfirm", { name })))) return;
+    // These two replace what is on the phone; media only adds to it.
+    if ((dataOn || externalOn) && !(await confirm(t("backup.restore.dataConfirm", { name }))))
+      return;
     onClose();
     await runJob({
       kind: "restore",
@@ -48,6 +55,8 @@ export function RestoreDialog({
         commands.startRestore(taskId, serial, backup.id, {
           restoreObb: obb,
           restoreData: dataOn,
+          restoreExternal: externalOn,
+          restoreMedia: mediaOn,
           restorePermissions: permissions,
           verifyHash: verify,
         }),
@@ -80,18 +89,42 @@ export function RestoreDialog({
     >
       <div className="flex flex-col gap-2.5">
         <Checkbox
-          checked={obb}
-          onChange={setObb}
-          disabled={!backup.hasObb}
-          label={t("backup.restore.obb")}
-        />
-        <Checkbox
           checked={dataOn}
           onChange={setData}
           disabled={!backup.hasData || !root.isRoot}
           label={
             <>
               {t("backup.restore.data")}
+              <RootMark />
+            </>
+          }
+        />
+        <Checkbox
+          checked={externalOn}
+          onChange={setExternal}
+          disabled={!backup.hasExternal || !root.isRoot}
+          label={
+            <>
+              {t("backup.restore.external")}
+              <RootMark />
+            </>
+          }
+        />
+        <Checkbox
+          checked={obb}
+          onChange={setObb}
+          disabled={!backup.hasObb}
+          label={t("backup.restore.obb")}
+        />
+        <Checkbox
+          checked={mediaOn}
+          onChange={setMedia}
+          disabled={!backup.hasMedia || !root.isRoot}
+          label={
+            <>
+              <InfoTip text={t("backup.restore.mediaHint")}>
+                <span>{t("backup.restore.media")}</span>
+              </InfoTip>
               <RootMark />
             </>
           }
@@ -104,7 +137,7 @@ export function RestoreDialog({
         />
         <Checkbox checked={verify} onChange={setVerify} label={t("backup.restore.verify")} />
       </div>
-      {backup.hasData && <RootStatus root={root} />}
+      {(backup.hasData || backup.hasExternal || backup.hasMedia) && <RootStatus root={root} />}
     </Dialog>
   );
 }

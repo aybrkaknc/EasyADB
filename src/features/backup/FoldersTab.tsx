@@ -11,7 +11,7 @@ import { Checkbox } from "../../shared/ui/Controls";
 import { EmptyState, Spinner } from "../../shared/ui/Feedback";
 
 const STORAGE = "/storage/emulated/0";
-// The same folders EasyAndroid never takes: apps and the backups themselves.
+// The same folders EasyADB never takes: apps and the backups themselves.
 const SKIPPED = ["Android", "EasyAndroid"];
 
 /** Streams folders of the phone's shared storage straight into a backup on this PC. */

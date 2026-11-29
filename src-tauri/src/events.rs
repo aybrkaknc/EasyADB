@@ -48,6 +48,7 @@ pub struct PhoneRequestAsk {
     pub data: bool,
     pub obb: bool,
     pub external_data: bool,
+    pub media: bool,
     /// How long the user has to answer.
     pub seconds: u32,
 }
@@ -67,7 +68,7 @@ pub struct PhoneJobEvent {
     pub names: Vec<String>,
     /// The name the phone shows for the app; empty when it sent none.
     pub label: String,
-    /// What an app backup includes: `apk`, `obb`, `data`, `external`. Empty for other jobs.
+    /// What an app backup includes: `apk`, `obb`, `data`, `external`, `media`. Empty for other jobs.
     pub parts: Vec<String>,
     pub state: TaskState,
     pub error: Option<crate::error::AppError>,

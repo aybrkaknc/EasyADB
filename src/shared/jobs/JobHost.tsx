@@ -151,6 +151,7 @@ function AskDialog({ ask }: { ask: Ask }) {
     ask.obb && "obb",
     ask.data && "data",
     ask.externalData && "external",
+    ask.media && "media",
   ].filter((o): o is string => typeof o === "string");
   const names =
     ask.kind === "app"

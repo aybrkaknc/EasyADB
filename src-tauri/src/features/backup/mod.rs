@@ -99,14 +99,15 @@ pub async fn start_backup(
             task: &task,
             reporter: &reporter,
             snapshot: &snapshot,
-            has_root: options.include_data && device::check_root(device),
+            has_root: options.needs_root() && device::check_root(device),
         };
         let mut parts = vec!["apk"];
         parts.extend(
             [
                 (options.include_obb, "obb"),
                 (options.include_data && job.has_root, "data"),
-                (options.include_external, "external"),
+                (options.include_external && job.has_root, "external"),
+                (options.include_media && job.has_root, "media"),
             ]
             .into_iter()
             .filter_map(|(on, part)| on.then_some(part)),
@@ -198,7 +199,7 @@ pub async fn start_restore(
     result
 }
 
-/// EasyAndroid backups that are on the phone, for the "copy to PC" prompt.
+/// EasyADB backups that are on the phone, for the "copy to PC" prompt.
 #[tauri::command]
 #[specta::specta]
 pub async fn list_phone_backups(
@@ -300,7 +301,7 @@ pub async fn delete_phone_backups(
     result
 }
 
-/// Copies a backup from the PC into the phone's backup folder, for EasyAndroid to restore.
+/// Copies a backup from the PC into the phone's backup folder, for EasyADB to restore.
 #[tauri::command]
 #[specta::specta]
 pub async fn push_backup_to_phone(

@@ -41,7 +41,7 @@
   },
   "phone": {
     "title": "Telefonda yedekler bulundu",
-    "body": "Bu telefonda {{count}} EasyAndroid yedeği bulundu. Bu bilgisayardaki yedek klasörüne çekilsin mi? Daha sonra Geri yükle sekmesinden geri yükleyebilirsiniz.",
+    "body": "Bu telefonda {{count}} EasyADB yedeği bulundu. Bu bilgisayardaki yedek klasörüne çekilsin mi? Daha sonra Geri yükle sekmesinden geri yükleyebilirsiniz.",
     "rootWarning": "Bu yedeklerin bir kısmı root gerektiren uygulama verisi içeriyor. Telefon sorduğunda kabuğa (shell) root izni verin; vermezseniz bu dosyalar okunamayabilir ve hata alabilirsiniz.",
     "system": "{{count}} sistem ayarı dosyası da bulundu. Kayıtlı Wi-Fi şifrelerini düz metin olarak içerebilirler.",
     "more": "ve {{count}} tane daha",
@@ -159,7 +159,7 @@
     "phone_expired": "Telefonda 2 dakika içinde yanıt verilmedi.",
     "not_supported": "Bu telefon bunu sunmuyor ya da değişikliği reddetti.",
     "phone_no_space": "Telefonda yeterli boş alan yok.",
-    "phone_outdated": "Telefondaki EasyAndroid bunun için eski. Güncelleyip yeniden deneyin."
+    "phone_outdated": "Telefondaki EasyADB bunun için eski. Güncelleyip yeniden deneyin."
   },
   "task": {
     "cancel": "İptal",
@@ -168,7 +168,7 @@
     "done": "Tamamlandı",
     "stage": {
       "apk": "APK kopyalanıyor",
-      "obb": "OBB kopyalanıyor",
+      "obb": "Genişletme dosyaları kopyalanıyor",
       "data": "Veri kopyalanıyor",
       "verify": "Doğrulanıyor",
       "install": "Kuruluyor",
@@ -182,9 +182,10 @@
       "prepare": "Hazırlanıyor",
       "speed": "Ölçülüyor",
       "phone_wait": "Telefona iletildi",
-      "phone_open": "Telefonda EasyAndroid açılıyor",
+      "phone_open": "Telefonda EasyADB açılıyor",
       "phone_approval": "Telefonda onay bekleniyor",
-      "external": "Harici veri kopyalanıyor"
+      "external": "Harici veri kopyalanıyor",
+      "media": "Medya kopyalanıyor"
     }
   },
   "notify": {
@@ -193,7 +194,7 @@
   },
   "device": {
     "info": {
-      "title": "Cihaz bilgileri",
+      "title": "Yazılım",
       "model": "Model",
       "manufacturer": "Üretici",
       "android": "Android",
@@ -208,7 +209,7 @@
       "unlocked": "Kilidi açık",
       "found": "Var",
       "notFound": "Yok",
-      "easyAndroid": "EasyAndroid",
+      "easyAndroid": "EasyADB",
       "installed": "Kurulu",
       "notInstalled": "Kurulu değil"
     },
@@ -251,16 +252,19 @@
       "all": "Tümü"
     },
     "search": "Uygulama ara",
+    "go": "YEDEKLE",
     "options": {
       "title": "Seçenekler",
-      "obb": "OBB",
+      "apk": "APK",
+      "obb": "Genişletme (OBB)",
       "data": "Veri",
       "external": "Harici veri",
+      "media": "Medya",
       "obbHint": "Uygulamanın büyük ek dosyaları: oyun grafikleri, sesler, ek içerik. Olmadan bazı uygulamalar açılmaz.",
       "dataHint": "Uygulamanın kendi verisi: oturum, ayarlar, ilerleme, veritabanları. Root gerekir.",
-      "externalHint": "Uygulamanın dış depolamadaki dosyaları: indirilenler, medya, bazı oyun kayıtları. Root gerekir."
+      "externalHint": "Uygulamanın dış depolamadaki dosyaları (Android/data): indirilenler, içerik önbellekleri, bazı oyun kayıtları. Root gerekir.",
+      "mediaHint": "Uygulamanın Android/media klasörü, örneğin sohbet fotoğrafları ve videoları. Çok büyük olabilir. Root gerekir."
     },
-    "start": "{{count}} uygulamayı yedekle",
     "estimate": "Tahmini boyut: {{size}}",
     "systemHint": "Sistem uygulamaları genellikle başka bir cihaza kurulamaz.",
     "empty": "Uygulama bulunamadı",
@@ -272,11 +276,13 @@
       "delete": "Sil",
       "deleteConfirm": "{{name}} yedeği silinsin mi? Bu işlem geri alınamaz.",
       "data": "Veri",
-      "obb": "OBB",
+      "obb": "Genişletme (OBB)",
+      "external": "Harici veri",
+      "media": "Medya",
       "exported": "Şuraya aktarıldı: {{path}}",
       "imported": "Yedek içe aktarıldı",
       "restoreSelected": "Seçilen {{count}} yedeği geri yükle",
-      "batchConfirm": "{{count}} yedek cihaza geri yüklensin mi? Uygulamalar kurulur; verisi olan yedeklerde root varsa uygulama verisi değiştirilir.",
+      "batchConfirm": "{{count}} yedek cihaza geri yüklensin mi? Uygulamalar kurulur; root varsa veri ve harici veri değiştirilir, medya dosyaları eklenir.",
       "batchPermissions": "Kayıtlı izinleri de ver"
     },
     "system": {
@@ -295,9 +301,12 @@
     },
     "restore": {
       "title": "{{name}} geri yükle",
-      "obb": "OBB geri yükle",
+      "obb": "Genişletme dosyalarını geri yükle",
       "data": "Veriyi geri yükle (root)",
-      "dataConfirm": "Uygulama verisini geri yüklemek {{name}} için mevcut verinin yerine geçer. Devam edilsin mi?",
+      "external": "Harici veriyi geri yükle (root)",
+      "media": "Medyayı geri yükle (root)",
+      "mediaHint": "Telefondaki dosyalara ekler, hiçbirini silmez. Aynı adlı dosyalar değiştirilir.",
+      "dataConfirm": "Veri veya harici veri geri yüklemek {{name}} için şu anki içeriğin yerine geçer. Devam edilsin mi?",
       "verify": "Geri yüklemeden önce SHA-256 doğrula",
       "start": "Geri yükle",
       "permissions": "Uygulamanın kayıtlı izinlerini ver ({{count}})",
@@ -320,13 +329,13 @@
     },
     "fileSets": {
       "title": "Dosya yedekleri",
-      "send": "Telefona gönder"
+      "send": "Telefona gönder",
+      "count": "{{count}} kayıt"
     },
     "phoneData": {
       "title": "Telefon verileri",
       "system": "Sistem ayarları",
-      "missing": "Bu telefonda EasyAndroid kurulu değil.",
-      "start": "Telefondan {{count}} yedek iste"
+      "missing": "Bu telefonda EasyADB kurulu değil."
     }
   },
   "debloat": {
@@ -645,7 +654,7 @@
   },
   "trustPhone": {
     "title": "Bu telefona güvenilsin mi?",
-    "body": "Bu telefondaki EasyAndroid, bu PC'den yedek ve dosya işleri isteyebilir. Güvenilen telefonların işleri sormadan başlar. Hız testleri her zaman sorar.",
+    "body": "Bu telefondaki EasyADB, bu PC'den yedek ve dosya işleri isteyebilir. Güvenilen telefonların işleri sormadan başlar. Hız testleri her zaman sorar.",
     "yes": "Güven",
     "no": "Şimdi değil",
     "never": "Bir daha sorma"
@@ -746,9 +755,10 @@
     "includes": "İçerik: {{list}}",
     "option": {
       "apk": "APK",
-      "obb": "OBB",
+      "obb": "Genişletme (OBB)",
       "data": "Veri",
-      "external": "Harici veri"
+      "external": "Harici veri",
+      "media": "Medya"
     },
     "trustHint": "Bir daha sorulmaması için bu telefona güvenin. Güvenilen telefon bu bilgisayarda kendi başına yedek başlatabilir. Ayarlar'dan geri alabilirsiniz.",
     "reject": "Reddet",

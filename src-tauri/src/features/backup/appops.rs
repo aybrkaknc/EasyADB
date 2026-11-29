@@ -2,7 +2,7 @@
 //!
 //! These are the settings a user changes by hand under "special app access". Both are read
 //! and applied through the plain device shell, no root needed. The op list and the modes are
-//! shared with EasyAndroid (`docs/specs/EASYANDROID_INTEROP.md`).
+//! shared with EasyADB (`docs/specs/EASYANDROID_INTEROP.md`).
 
 use super::manifest::{AppOp, Manifest};
 use crate::adb::Device;

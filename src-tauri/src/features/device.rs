@@ -66,14 +66,14 @@ pub struct DeviceDetails {
     pub build: String,
     pub abi: String,
     pub has_su: bool,
-    /// The EasyAndroid companion app is installed on the device.
+    /// The EasyADB companion app is installed on the device.
     pub easy_android: bool,
     pub bootloader_locked: Option<bool>,
     pub verified_boot: String,
     pub selinux: String,
 }
 
-/// Package name of the EasyAndroid companion app.
+/// Package name of the EasyADB companion app.
 pub const EASYANDROID_PACKAGE: &str = "com.aybrkaknc.easyandroid";
 
 pub fn details(device: Device) -> AppResult<DeviceDetails> {

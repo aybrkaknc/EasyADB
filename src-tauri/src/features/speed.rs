@@ -1,6 +1,6 @@
 //! Transfer speed between this PC and a phone, over the connection adb uses.
 //!
-//! The phone asks for it from EasyAndroid's settings. Random bytes are sent both ways, because
+//! The phone asks for it from EasyADB's settings. Random bytes are sent both ways, because
 //! adb squeezes anything that repeats and the result would say nothing about a backup.
 
 use std::io::{Read, Write};
@@ -189,7 +189,7 @@ pub fn measure(
     Ok(Speed { to_pc, to_phone })
 }
 
-/// The speed test started on the PC. It only needs adb, so EasyAndroid is not involved.
+/// The speed test started on the PC. It only needs adb, so EasyADB is not involved.
 #[tauri::command]
 #[specta::specta]
 pub async fn start_speed_test(

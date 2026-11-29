@@ -9,7 +9,7 @@ import { Button } from "../../shared/ui/Button";
 
 /**
  * Messages, call logs, folders and wallpapers on this PC. EasyADB cannot restore them; it
- * sends them back to the phone's backup folder, where EasyAndroid restores them.
+ * sends them back to the phone's backup folder, where EasyADB restores them.
  */
 export function FileSetsSection({ device }: { device: DeviceEntry | null }) {
   const { t, i18n } = useTranslation();
@@ -38,7 +38,9 @@ export function FileSetsSection({ device }: { device: DeviceEntry | null }) {
             <div className="min-w-0 flex-1">
               <p className="truncate  text-white">{t(`phone.kind.${set.kind}`)}</p>
               <p className="truncate text-[13px] text-white/40">
-                {formatDate(set.createdAt, i18n.language)} | {formatBytes(set.totalBytes)}
+                {formatDate(set.createdAt, i18n.language)} |{" "}
+                {set.count !== null && `${t("backup.fileSets.count", { count: set.count })} | `}
+                {formatBytes(set.totalBytes)}
                 {set.deviceModel && ` | ${set.deviceModel}`}
               </p>
             </div>

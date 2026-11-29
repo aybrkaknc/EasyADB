@@ -25,6 +25,15 @@ pub struct BackupOptions {
     /// `Android/data` on shared storage. Needs root, like the private data.
     #[serde(default)]
     pub include_external: bool,
+    /// `Android/media` on shared storage. Needs root as well.
+    #[serde(default)]
+    pub include_media: bool,
+}
+
+impl BackupOptions {
+    pub fn needs_root(&self) -> bool {
+        self.include_data || self.include_external || self.include_media
+    }
 }
 
 /// Packages whose process must keep running while the backup is made.
@@ -38,6 +47,7 @@ enum Layer {
     Private,
     DeviceProtected,
     External,
+    Media,
 }
 
 impl Layer {
@@ -46,6 +56,7 @@ impl Layer {
             Layer::Private => "/data/data",
             Layer::DeviceProtected => "/data/user_de/0",
             Layer::External => "/data/media/0/Android/data",
+            Layer::Media => "/data/media/0/Android/media",
         }
     }
 
@@ -54,6 +65,7 @@ impl Layer {
         match self {
             Layer::Private | Layer::DeviceProtected => "data",
             Layer::External => "external",
+            Layer::Media => "media",
         }
     }
 
@@ -62,27 +74,33 @@ impl Layer {
             Layer::Private => "data.tar",
             Layer::DeviceProtected => "data_de.tar",
             Layer::External => "data_ext.tar",
+            Layer::Media => "media.tar",
         }
     }
 }
 
-/// `tar` script for one data layer. The caches are rebuilt by the app and only add size.
+/// `tar` script for one data layer. The caches are rebuilt by the app and only add size;
+/// media holds the user's own files, so nothing of it counts as a cache.
 /// `sockets` are full paths, one per line: `tar` fails on them and the app makes them again.
 fn tar_script(layer: Layer, package: &str, sockets: &str) -> String {
     let parent = format!("{}/", layer.parent());
-    let excludes = ["cache", "code_cache", "lib"]
-        .map(|dir| format!("--exclude {package}/{dir}"))
-        .into_iter()
+    let caches: &[&str] = if layer == Layer::Media {
+        &[]
+    } else {
+        &["cache", "code_cache", "lib"]
+    };
+    let excludes = caches
+        .iter()
+        .map(|dir| format!("--exclude {package}/{dir} "))
         .chain(
             sockets
                 .lines()
                 .filter_map(|path| path.strip_prefix(&parent))
-                .map(|path| format!("--exclude {}", shell::quote(path))),
+                .map(|path| format!("--exclude {} ", shell::quote(path))),
         )
-        .collect::<Vec<_>>()
-        .join(" ");
+        .collect::<String>();
     format!(
-        "tar -cf - -C {} {excludes} {package}",
+        "tar -cf - -C {} {excludes}{package}",
         shell::quote(layer.parent())
     )
 }
@@ -228,6 +246,15 @@ pub fn create(job: &Job, package: &str, options: &BackupOptions) -> AppResult<Cr
     }
 }
 
+fn extra(kind: ExtraKind, file: BackupFile) -> ExtraFile {
+    ExtraFile {
+        kind,
+        stored: file.stored,
+        size: file.size,
+        sha256: file.sha256,
+    }
+}
+
 struct Filled {
     files: Vec<BackupFile>,
     extras: Vec<ExtraFile>,
@@ -245,8 +272,20 @@ fn fill(
     let sizes = packages::app_sizes(job.device, &[package.to_string()])?;
     let size = sizes.first();
     let mut total = size.map(|s| s.apk_bytes).unwrap_or(0.0);
-    if options.include_obb {
-        total += size.map(|s| s.obb_bytes).unwrap_or(0.0);
+    if let Some(size) = size {
+        for (on, bytes) in [
+            (options.include_obb, size.obb_bytes),
+            (options.include_data && job.has_root, size.data_bytes),
+            (
+                options.include_external && job.has_root,
+                size.external_bytes,
+            ),
+            (options.include_media && job.has_root, size.media_bytes),
+        ] {
+            if on {
+                total += bytes;
+            }
+        }
     }
     let mut done = 0.0;
     let mut files = Vec::new();
@@ -329,6 +368,7 @@ fn fill(
         (options.include_data, Layer::Private),
         (options.include_data, Layer::DeviceProtected),
         (options.include_external, Layer::External),
+        (options.include_media, Layer::Media),
     ]
     .into_iter()
     .filter_map(|(wanted, layer)| wanted.then_some(layer))
@@ -349,7 +389,7 @@ fn fill(
         for layer in layers {
             job.task.check()?;
             let source = format!("{}/{package}", layer.parent());
-            // Not every app has a device-protected or external folder.
+            // Not every app has a device-protected, external or media folder.
             if job
                 .device
                 .su(&format!("[ -d {} ]", shell::quote(&source)))
@@ -398,16 +438,9 @@ fn fill(
             // Only the private archive is a `data` file; the others are extras.
             match layer {
                 Layer::Private => files.push(file),
-                Layer::DeviceProtected | Layer::External => extras.push(ExtraFile {
-                    kind: if layer == Layer::External {
-                        ExtraKind::ExternalData
-                    } else {
-                        ExtraKind::DeviceData
-                    },
-                    stored: file.stored,
-                    size: file.size,
-                    sha256: file.sha256,
-                }),
+                Layer::DeviceProtected => extras.push(extra(ExtraKind::DeviceData, file)),
+                Layer::External => extras.push(extra(ExtraKind::ExternalData, file)),
+                Layer::Media => extras.push(extra(ExtraKind::Media, file)),
             }
         }
     }
@@ -455,6 +488,35 @@ mod tests {
                 .count(),
             3
         );
+    }
+
+    #[test]
+    fn archives_all_of_the_media_folder() {
+        assert_eq!(
+            tar_script(Layer::Media, "com.a", ""),
+            format!(
+                "tar -cf - -C {} com.a",
+                shell::quote("/data/media/0/Android/media")
+            )
+        );
+    }
+
+    #[test]
+    fn every_root_part_asks_for_root() {
+        let none = BackupOptions {
+            include_obb: true,
+            include_data: false,
+            include_external: false,
+            include_media: false,
+        };
+        assert!(!none.needs_root());
+        for part in 0..3 {
+            let mut options = none.clone();
+            options.include_data = part == 0;
+            options.include_external = part == 1;
+            options.include_media = part == 2;
+            assert!(options.needs_root());
+        }
     }
 
     #[test]

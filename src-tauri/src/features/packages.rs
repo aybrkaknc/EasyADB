@@ -72,6 +72,8 @@ pub struct AppSize {
     pub data_bytes: f64,
     /// The app's folder in the shared storage, `Android/data`.
     pub external_bytes: f64,
+    /// The app's folder in the shared storage, `Android/media`.
+    pub media_bytes: f64,
 }
 
 /// The data size of every package, from one dump that does not need root.
@@ -103,7 +105,7 @@ fn list_after(text: &str, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// One adb round trip per chunk: APK sizes from `pm path`, and the OBB and `Android/data` folders.
+/// One adb round trip per chunk: APK sizes from `pm path`, and the OBB, `Android/data` and `Android/media` folders.
 pub fn app_sizes(device: Device, packages: &[String]) -> AppResult<Vec<AppSize>> {
     for package in packages {
         shell::validate_package(package)?;
@@ -113,7 +115,7 @@ pub fn app_sizes(device: Device, packages: &[String]) -> AppResult<Vec<AppSize>>
     for chunk in packages.chunks(80) {
         let list = chunk.join(" ");
         let script = format!(
-            "for p in {list}; do a=0; for f in $(pm path \"$p\" | sed 's/^package://'); do              s=$(stat -c %s \"$f\" 2>/dev/null); a=$((a+${{s:-0}})); done;              o=$(du -sk \"/sdcard/Android/obb/$p\" 2>/dev/null | cut -f1);              x=$(du -sk \"/sdcard/Android/data/$p\" 2>/dev/null | cut -f1);              echo \"$p $a ${{o:-0}} ${{x:-0}}\"; done"
+            "for p in {list}; do a=0; for f in $(pm path \"$p\" | sed 's/^package://'); do              s=$(stat -c %s \"$f\" 2>/dev/null); a=$((a+${{s:-0}})); done;              o=$(du -sk \"/sdcard/Android/obb/$p\" 2>/dev/null | cut -f1);              x=$(du -sk \"/sdcard/Android/data/$p\" 2>/dev/null | cut -f1);              m=$(du -sk \"/sdcard/Android/media/$p\" 2>/dev/null | cut -f1);              echo \"$p $a ${{o:-0}} ${{x:-0}} ${{m:-0}}\"; done"
         );
         for mut size in parse_sizes(&device.script(&script)?) {
             size.data_bytes = data.get(&size.package).copied().unwrap_or(0.0);
@@ -123,7 +125,7 @@ pub fn app_sizes(device: Device, packages: &[String]) -> AppResult<Vec<AppSize>>
     Ok(sizes)
 }
 
-/// Parses `package apk obb_kb external_kb` lines.
+/// Parses `package apk obb_kb external_kb media_kb` lines.
 fn parse_sizes(output: &str) -> Vec<AppSize> {
     output
         .lines()
@@ -133,12 +135,14 @@ fn parse_sizes(output: &str) -> Vec<AppSize> {
             let apk: f64 = parts.next()?.parse().ok()?;
             let obb_kb: f64 = parts.next()?.parse().ok()?;
             let external_kb: f64 = parts.next()?.parse().ok()?;
+            let media_kb: f64 = parts.next()?.parse().ok()?;
             Some(AppSize {
                 package,
                 apk_bytes: apk,
                 obb_bytes: obb_kb * 1024.0,
                 data_bytes: 0.0,
                 external_bytes: external_kb * 1024.0,
+                media_bytes: media_kb * 1024.0,
             })
         })
         .collect()
@@ -214,10 +218,11 @@ mod tests {
 
     #[test]
     fn parses_size_lines() {
-        let sizes = parse_sizes("com.a 1048576 2048 4\ncom.b 10 0 0\nbroken\n");
+        let sizes = parse_sizes("com.a 1048576 2048 4 8\ncom.b 10 0 0 0\nbroken\n");
         assert_eq!(sizes.len(), 2);
         assert_eq!(sizes[0].obb_bytes, 2048.0 * 1024.0);
         assert_eq!(sizes[0].external_bytes, 4.0 * 1024.0);
+        assert_eq!(sizes[0].media_bytes, 8.0 * 1024.0);
     }
 
     #[test]

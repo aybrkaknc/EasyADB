@@ -15,7 +15,7 @@
 <br />
 <div align="center">
   <a href="https://github.com/aybrkaknc/EasyADB">
-    <img src="docs/icons/icon.png" alt="EasyADB logo" width="120">
+    <img src="docs/icons/android/play_store_512.png" alt="EasyADB logo" width="120">
   </a>
 
   <h3 align="center">EasyADB</h3>
@@ -74,12 +74,12 @@ Screenshots will be added with the next release.
 ### Features
 
 * **Multiple devices:** USB and Wi-Fi devices at the same time, with a device selector and step-by-step help for unauthorized or offline devices.
-* **Backup and restore:** APKs and split APKs, OBB and, with root, Data and External data. Backups are plain folders with a versioned manifest and SHA-256 checksums, so restoring is fast. Runtime permissions are saved too and can be granted again on restore. Without root, only the app is restored and you are told that its data was skipped. Select several backups to restore them in one go. Export or import a single `.easybckp` file.
-* **Straight to the PC:** Stream apps and folders to this PC without using space on the phone, ask EasyAndroid on the phone for messages, call logs, wallpapers and system settings, and let the phone start backups here itself. Every job shows a question when one is needed, its progress and how it ended. A phone is trusted once and removed again in Settings. Copies on the phone are only deleted after the PC copy is checked and you say so. Every backup operation gets a folder named after its date and time, with one `package - app name` folder per app. A running app backup can leave one app out with **Skip this**, and EasyAndroid shows the progress of app and folder backups started here.
+* **Backup and restore:** APKs and split APKs, Expansion (OBB) files and, with root, Data, Ext. Data (`Android/data`) and Media (`Android/media`). Each part is chosen and restored on its own; restoring media adds files and removes none. Backups are plain folders with a versioned manifest and SHA-256 checksums, so restoring is fast. Runtime permissions are saved too and can be granted again on restore. Without root, only the app is restored and you are told that its data was skipped. Select several backups to restore them in one go. Export or import a single `.easybckp` file.
+* **Straight to the PC:** Stream apps and folders to this PC without using space on the phone, ask EasyADB on the phone for messages, call logs, wallpapers and system settings (with the number of messages and calls it holds), and let the phone start backups here itself. Every job shows a question when one is needed, its progress and how it ended. A phone is trusted once and removed again in Settings. Copies on the phone are only deleted after the PC copy is checked and you say so. Every backup operation gets a folder named after its date and time, with one `package - app name` folder per app. A running app backup can leave one app out with **Skip this**, and EasyADB shows the progress of app and folder backups started here.
 * **Debloater:** Package descriptions and safety levels from the UAD-NG list, batch disable, enable, remove and restore, and profiles you can save and re-apply after a new ROM.
 * **Debugging:** A tab of **Settings**: one place for USB and wireless debugging. Pair with a QR code or a pairing code, connect by IP or `adb tcpip`, connect paired phones automatically, change the phone's debugging settings and manage the adb server.
 * **Terminal:** A tab of **Settings**. Runs adb and fastboot commands with live output, history, completion and cancel.
-* **File manager:** Browse and search the device, create, rename, move and delete, and copy files and folders between PC and device with speed and time left. Upload by picking or by drag and drop, from the buttons or the right-click menu. With EasyAndroid installed, the phone asks before it receives files from a PC it does not trust and shows the progress.
+* **File manager:** Browse and search the device, create, rename, move and delete, and copy files and folders between PC and device with speed and time left. Upload by picking or by drag and drop, from the buttons or the right-click menu. With EasyADB installed, the phone asks before it receives files from a PC it does not trust and shows the progress.
 * **Logcat:** Live log with level and tag filters, regex search with highlighting, recording to a file and export.
 * **Performance:** Live CPU, RAM, battery and storage, hardware inventory and network details.
 * **Install and reboot:** Install an APK, sideload a ZIP and reboot into system, recovery, bootloader, sideload or fastbootd.

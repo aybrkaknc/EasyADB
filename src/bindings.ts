@@ -32,20 +32,21 @@ export const commands = {
 	listBackups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupSummary_Serialize[]>("list_backups", undefined, options),
 	startBackup: (taskId: string, serial: string, packages: string[], options: BackupOptions_Deserialize, _options?: InvokeOptions) => __TAURI_INVOKE<BackupOutcome_Serialize[]>("start_backup", { taskId, serial, packages, options }, _options),
 	startRestore: (taskId: string, serial: string, backupId: string, options: RestoreOptions, _options?: InvokeOptions) => __TAURI_INVOKE<RestoreReport_Serialize>("start_restore", { taskId, serial, backupId, options }, _options),
-	/**  EasyAndroid backups that are on the phone, for the "copy to PC" prompt. */
+	/**  EasyADB backups that are on the phone, for the "copy to PC" prompt. */
 	listPhoneBackups: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<PhoneBackup_Serialize[]>("list_phone_backups", { serial }, options),
 	/**  System snapshot files (`system_*.json`) on the phone that are not on the PC yet. */
 	listPhoneSystem: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("list_phone_system", { serial }, options),
 	pullPhoneBackups: (taskId: string, serial: string, ids: string[], system: string[], options?: InvokeOptions) => __TAURI_INVOKE<PullOutcome_Serialize[]>("pull_phone_backups", { taskId, serial, ids, system }, options),
 	/**  Messages, call logs, folders and wallpapers on the PC, from `files.json` backups. */
-	listFileSets: (options?: InvokeOptions) => __TAURI_INVOKE<FileSetSummary[]>("list_file_sets", undefined, options),
+	listFileSets: (options?: InvokeOptions) => __TAURI_INVOKE<FileSetSummary_Serialize[]>("list_file_sets", undefined, options),
 	/**  Removes backups from the phone after checking that the PC holds the same, intact copy. */
 	deletePhoneBackups: (taskId: string, serial: string, ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<PullOutcome_Serialize[]>("delete_phone_backups", { taskId, serial, ids }, options),
-	/**  Copies a backup from the PC into the phone's backup folder, for EasyAndroid to restore. */
+	/**  Copies a backup from the PC into the phone's backup folder, for EasyADB to restore. */
 	pushBackupToPhone: (taskId: string, serial: string, backupId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("push_backup_to_phone", { taskId, serial, backupId }, options),
 	/**  Streams folders of the phone's shared storage into one backup on the PC. */
 	startFolderBackup: (taskId: string, serial: string, names: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("start_folder_backup", { taskId, serial, names }, options),
 	startPhoneJob: (taskId: string, serial: string, kinds: string[], system: boolean, options?: InvokeOptions) => __TAURI_INVOKE<PullOutcome_Serialize[]>("start_phone_job", { taskId, serial, kinds, system }, options),
+	phoneCounts: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<PhoneCounts_Serialize>("phone_counts", { serial }, options),
 	/**  The user's answer to a [`PhoneRequestAsk`]. False when the question had ended before. */
 	answerPhoneRequest: (phone: string, batch: string, decision: Decision, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("answer_phone_request", { phone, batch, decision }, options),
 	listTrustedPhones: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("list_trusted_phones", undefined, options),
@@ -55,7 +56,7 @@ export const commands = {
 	/**  Lets the user leave out from the PC the app that the phone asked for and that runs now. */
 	skipPhoneJob: (phone: string, batch: string, item: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("skip_phone_job", { phone, batch, item }, options),
 	isEasyandroidReady: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("is_easyandroid_ready", { serial }, options),
-	/**  For a phone with EasyAndroid that the PC does not trust yet: its id, which trust is kept by. */
+	/**  For a phone with EasyADB that the PC does not trust yet: its id, which trust is kept by. */
 	newPhoneToTrust: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("new_phone_to_trust", { serial }, options),
 	/**  Adds a phone to the trusted list. Its requests start without asking after this. */
 	trustPhone: (phone: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("trust_phone", { phone }, options),
@@ -63,7 +64,7 @@ export const commands = {
 	/**  Stops or resumes asking whether a phone should be trusted. */
 	neverAskPhone: (phone: string, never: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("never_ask_phone", { phone, never }, options),
 	phoneActivity: (options?: InvokeOptions) => __TAURI_INVOKE<PhoneActivity_Serialize>("phone_activity", undefined, options),
-	/**  The speed test started on the PC. It only needs adb, so EasyAndroid is not involved. */
+	/**  The speed test started on the PC. It only needs adb, so EasyADB is not involved. */
 	startSpeedTest: (taskId: string, serial: string, options?: InvokeOptions) => __TAURI_INVOKE<Speed>("start_speed_test", { taskId, serial }, options),
 	listSystemBackups: (options?: InvokeOptions) => __TAURI_INVOKE<SystemSummary[]>("list_system_backups", undefined, options),
 	restoreSystemBackup: (taskId: string, serial: string, id: string, options: SystemOptions, _options?: InvokeOptions) => __TAURI_INVOKE<SystemReport>("restore_system_backup", { taskId, serial, id, options }, _options),
@@ -209,6 +210,8 @@ export type AppSize = {
 	dataBytes: number | null,
 	/**  The app's folder in the shared storage, `Android/data`. */
 	externalBytes: number | null,
+	/**  The app's folder in the shared storage, `Android/media`. */
+	mediaBytes: number | null,
 };
 
 export type BackupOptions = BackupOptions_Serialize | BackupOptions_Deserialize;
@@ -218,6 +221,8 @@ export type BackupOptions_Deserialize = {
 	includeData: boolean,
 	/**  `Android/data` on shared storage. Needs root, like the private data. */
 	includeExternal?: boolean,
+	/**  `Android/media` on shared storage. Needs root as well. */
+	includeMedia?: boolean,
 };
 
 export type BackupOptions_Serialize = {
@@ -225,6 +230,8 @@ export type BackupOptions_Serialize = {
 	includeData: boolean,
 	/**  `Android/data` on shared storage. Needs root, like the private data. */
 	includeExternal: boolean,
+	/**  `Android/media` on shared storage. Needs root as well. */
+	includeMedia: boolean,
 };
 
 export type BackupOutcome = BackupOutcome_Serialize | BackupOutcome_Deserialize;
@@ -265,6 +272,10 @@ export type BackupSummary_Deserialize = {
 	totalBytes: number | null,
 	hasObb: boolean,
 	hasData: boolean,
+	/**  `Android/data` */
+	hasExternal: boolean,
+	/**  `Android/media` */
+	hasMedia: boolean,
 	/**
 	 *  Runtime permissions that were granted when the backup was made, plus the saved
 	 *  special app access settings and the battery exemption.
@@ -285,6 +296,10 @@ export type BackupSummary_Serialize = {
 	totalBytes: number | null,
 	hasObb: boolean,
 	hasData: boolean,
+	/**  `Android/data` */
+	hasExternal: boolean,
+	/**  `Android/media` */
+	hasMedia: boolean,
 	/**
 	 *  Runtime permissions that were granted when the backup was made, plus the saved
 	 *  special app access settings and the battery exemption.
@@ -426,7 +441,7 @@ export type DeviceDetails_Deserialize = {
 	build: string,
 	abi: string,
 	hasSu: boolean,
-	/**  The EasyAndroid companion app is installed on the device. */
+	/**  The EasyADB companion app is installed on the device. */
 	easyAndroid: boolean,
 	bootloaderLocked?: boolean | null,
 	verifiedBoot: string,
@@ -444,7 +459,7 @@ export type DeviceDetails_Serialize = {
 	build: string,
 	abi: string,
 	hasSu: boolean,
-	/**  The EasyAndroid companion app is installed on the device. */
+	/**  The EasyADB companion app is installed on the device. */
 	easyAndroid: boolean,
 	bootloaderLocked: boolean | null,
 	verifiedBoot: string,
@@ -518,7 +533,7 @@ export type ErrorCode = "adb_missing" | "adb_failed" | "device_not_found" | "dev
 "busy" | 
 /**  The user of the phone said no, or did not answer. */
 "phone_rejected" | "phone_expired" | 
-/**  EasyAndroid on the phone is too old for this. */
+/**  EasyADB on the phone is too old for this. */
 "phone_outdated" | 
 /**  The phone does not offer this, or refused the change. */
 "not_supported" | "internal";
@@ -534,12 +549,28 @@ export type FileEntry = {
 };
 
 /**  Backup folders in `root` that hold a valid `files.json`, newest first. */
-export type FileSetSummary = {
+export type FileSetSummary = FileSetSummary_Serialize | FileSetSummary_Deserialize;
+
+/**  Backup folders in `root` that hold a valid `files.json`, newest first. */
+export type FileSetSummary_Deserialize = {
 	id: string,
 	kind: Kind,
 	createdAt: string,
 	totalBytes: number | null,
 	deviceModel: string,
+	/**  Messages or calls in the backup, when it says. */
+	count?: number | null,
+};
+
+/**  Backup folders in `root` that hold a valid `files.json`, newest first. */
+export type FileSetSummary_Serialize = {
+	id: string,
+	kind: Kind,
+	createdAt: string,
+	totalBytes: number | null,
+	deviceModel: string,
+	/**  Messages or calls in the backup, when it says. */
+	count: number | null,
 };
 
 export type HardwareInfo = HardwareInfo_Serialize | HardwareInfo_Deserialize;
@@ -696,6 +727,21 @@ export type PhoneBatchEnd = {
 	detail: string,
 };
 
+/**  How many records the phone holds. `None` where the phone did not say. */
+export type PhoneCounts = PhoneCounts_Serialize | PhoneCounts_Deserialize;
+
+/**  How many records the phone holds. `None` where the phone did not say. */
+export type PhoneCounts_Deserialize = {
+	messages?: number | null,
+	calls?: number | null,
+};
+
+/**  How many records the phone holds. `None` where the phone did not say. */
+export type PhoneCounts_Serialize = {
+	messages: number | null,
+	calls: number | null,
+};
+
 /**  A job that the phone asked for started, ended or failed. */
 export type PhoneJobEvent = PhoneJobEvent_Serialize | PhoneJobEvent_Deserialize;
 
@@ -712,7 +758,7 @@ export type PhoneJobEvent_Deserialize = {
 	names: string[],
 	/**  The name the phone shows for the app; empty when it sent none. */
 	label: string,
-	/**  What an app backup includes: `apk`, `obb`, `data`, `external`. Empty for other jobs. */
+	/**  What an app backup includes: `apk`, `obb`, `data`, `external`, `media`. Empty for other jobs. */
 	parts: string[],
 	state: TaskState,
 	error?: AppError | null,
@@ -735,7 +781,7 @@ export type PhoneJobEvent_Serialize = {
 	names: string[],
 	/**  The name the phone shows for the app; empty when it sent none. */
 	label: string,
-	/**  What an app backup includes: `apk`, `obb`, `data`, `external`. Empty for other jobs. */
+	/**  What an app backup includes: `apk`, `obb`, `data`, `external`, `media`. Empty for other jobs. */
 	parts: string[],
 	state: TaskState,
 	error: AppError | null,
@@ -763,6 +809,7 @@ export type PhoneRequestAsk = {
 	data: boolean,
 	obb: boolean,
 	externalData: boolean,
+	media: boolean,
 	/**  How long the user has to answer. */
 	seconds: number,
 };
@@ -799,8 +846,12 @@ export type Removal = "Recommended" | "Advanced" | "Expert" | "Unsafe";
 
 export type RestoreOptions = {
 	restoreObb: boolean,
-	/**  App data: the private archive and the extra archives written by EasyAndroid. */
+	/**  The app's private data, in either of its two folders. */
 	restoreData: boolean,
+	/**  `Android/data` */
+	restoreExternal: boolean,
+	/**  `Android/media`, added to what is on the phone. */
+	restoreMedia: boolean,
 	restorePermissions: boolean,
 	verifyHash: boolean,
 };

@@ -97,7 +97,7 @@ function SystemRestoreDialog({
   );
 }
 
-/** System snapshots made by EasyAndroid (settings, default apps, Wi-Fi), listed under the backups. */
+/** System snapshots made by EasyADB (settings, default apps, Wi-Fi), listed under the backups. */
 export function SystemSection({ device }: { device: DeviceEntry | null }) {
   const { t, i18n } = useTranslation();
   const snapshots = useQuery({

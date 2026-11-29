@@ -6,11 +6,12 @@
 //!   apk/base.apk, apk/split_*.apk
 //!   obb/<files>
 //!   data.tar            (root only; data.tar.zst in v2)
-//!   data_de.tar[.zst]   (extras written by EasyAndroid)
-//!   data_ext.tar[.zst]  (extras written by EasyAndroid)
+//!   data_de.tar[.zst]   (extras written by EasyADB)
+//!   data_ext.tar[.zst]  (extras written by EasyADB)
+//!   media.tar[.zst]     (extra, `Android/media`)
 //! ```
 //!
-//! Format 1 is plain. Format 2 (EasyAndroid) only differs in zstd archives. EasyADB writes
+//! Format 1 is plain. Format 2 (EasyADB) only differs in zstd archives. EasyADB writes
 //! format 1 and reads both. See `docs/specs/EASYANDROID_INTEROP.md`.
 
 use std::fs;
@@ -49,12 +50,13 @@ pub struct BackupFile {
     pub sha256: String,
 }
 
-/// Archives next to `files` that EasyAndroid writes and EasyADB's own readers do not know.
+/// Archives next to `files`: device protected data, `Android/data` and `Android/media`.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ExtraKind {
     DeviceData,
     ExternalData,
+    Media,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -115,8 +117,17 @@ impl Manifest {
         self.files.iter().any(|f| f.kind == kind)
     }
 
-    /// App data in any form: the private archive or an extra one.
+    pub fn has_extra(&self, kind: ExtraKind) -> bool {
+        self.extras.iter().any(|f| f.kind == kind)
+    }
+
+    /// The app's private data, in either of its two folders.
     pub fn has_data(&self) -> bool {
+        self.has(FileKind::Data) || self.has_extra(ExtraKind::DeviceData)
+    }
+
+    /// Any archive that only root can read or write back.
+    pub fn needs_root(&self) -> bool {
         self.has(FileKind::Data) || !self.extras.is_empty()
     }
 
@@ -325,6 +336,10 @@ pub struct BackupSummary {
     pub total_bytes: f64,
     pub has_obb: bool,
     pub has_data: bool,
+    /// `Android/data`
+    pub has_external: bool,
+    /// `Android/media`
+    pub has_media: bool,
     /// Runtime permissions that were granted when the backup was made, plus the saved
     /// special app access settings and the battery exemption.
     pub permission_count: u32,
@@ -352,6 +367,8 @@ pub fn list(root: &Path) -> Vec<BackupSummary> {
                 icon: icon_data(&dir),
                 has_obb: manifest.has(FileKind::Obb),
                 has_data: manifest.has_data(),
+                has_external: manifest.has_extra(ExtraKind::ExternalData),
+                has_media: manifest.has_extra(ExtraKind::Media),
                 permission_count: manifest.permissions.iter().filter(|p| p.granted).count() as u32
                     + super::appops::saved_count(&manifest),
                 total_bytes: manifest.total_bytes() as f64,
@@ -496,7 +513,10 @@ mod tests {
         assert_eq!(m.extras.len(), 2);
         assert_eq!(m.extras[0].kind, ExtraKind::DeviceData);
         assert_eq!(m.app_ops[0].op, "SYSTEM_ALERT_WINDOW");
-        assert!(m.battery_exempt && m.has_data());
+        assert!(m.battery_exempt && m.has_data() && m.needs_root());
+        assert!(m.has_extra(ExtraKind::ExternalData) && !m.has_extra(ExtraKind::Media));
+        let media = parse(&EASYANDROID.replace("external_data", "media")).unwrap();
+        assert!(media.has_extra(ExtraKind::Media));
         assert_eq!(m.total_bytes(), 3 + 9 + 4 + 5);
     }
 

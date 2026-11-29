@@ -49,6 +49,7 @@ const ask = (extra: Partial<PhoneRequestAsk> = {}): PhoneRequestAsk => ({
   data: true,
   obb: false,
   externalData: false,
+  media: false,
   label: "",
   seconds: 120,
   ...extra,
@@ -377,7 +378,7 @@ describe("JobHost", () => {
       progress("phone-r1", "data", "com.foo.bar", 1, 10);
     });
     expect(await screen.findByText("TikTok")).toBeInTheDocument();
-    expect(screen.getByText("Copying OBB - none")).toBeInTheDocument();
+    expect(screen.getByText("Copying expansion files - none")).toBeInTheDocument();
     expect(screen.getByText("Copying data")).toBeInTheDocument();
     expect(screen.queryByText("Copying external data")).toBeNull();
   });

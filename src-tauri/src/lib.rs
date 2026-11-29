@@ -51,6 +51,7 @@ pub fn specta_builder() -> Builder<Wry> {
             backup::push_backup_to_phone,
             backup::start_folder_backup,
             phone_jobs::start_phone_job,
+            phone_jobs::phone_counts,
             phone_requests::answer_phone_request,
             phone_requests::list_trusted_phones,
             phone_requests::forget_trusted_phone,

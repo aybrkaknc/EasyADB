@@ -21,8 +21,12 @@ use crate::tasks::{Reporter, TaskHandle};
 #[serde(rename_all = "camelCase")]
 pub struct RestoreOptions {
     pub restore_obb: bool,
-    /// App data: the private archive and the extra archives written by EasyAndroid.
+    /// The app's private data, in either of its two folders.
     pub restore_data: bool,
+    /// `Android/data`
+    pub restore_external: bool,
+    /// `Android/media`, added to what is on the phone.
+    pub restore_media: bool,
     pub restore_permissions: bool,
     pub verify_hash: bool,
 }
@@ -58,6 +62,8 @@ enum Layer {
     DeviceProtected,
     /// `/data/media/0/Android/data`
     External,
+    /// `/data/media/0/Android/media`
+    Media,
 }
 
 impl Layer {
@@ -66,6 +72,7 @@ impl Layer {
             Layer::Private => "/data/data",
             Layer::DeviceProtected => "/data/user_de/0",
             Layer::External => "/data/media/0/Android/data",
+            Layer::Media => "/data/media/0/Android/media",
         }
     }
 
@@ -74,6 +81,7 @@ impl Layer {
             Layer::Private => "data",
             Layer::DeviceProtected => "data_de",
             Layer::External => "data_ext",
+            Layer::Media => "media",
         }
     }
 }
@@ -132,11 +140,15 @@ pub fn restore(
             FileKind::Data => options.restore_data,
         })
         .collect();
-    let extras: Vec<&ExtraFile> = if options.restore_data {
-        manifest.extras.iter().collect()
-    } else {
-        Vec::new()
-    };
+    let extras: Vec<&ExtraFile> = manifest
+        .extras
+        .iter()
+        .filter(|f| match f.kind {
+            ExtraKind::DeviceData => options.restore_data,
+            ExtraKind::ExternalData => options.restore_external,
+            ExtraKind::Media => options.restore_media,
+        })
+        .collect();
     let items: Vec<Item> = files
         .iter()
         .map(|f| Item::from(*f))
@@ -197,6 +209,7 @@ pub fn restore(
         let layer = match extra.kind {
             ExtraKind::DeviceData => Layer::DeviceProtected,
             ExtraKind::ExternalData => Layer::External,
+            ExtraKind::Media => Layer::Media,
         };
         archives.push((layer, &extra.stored, path));
     }
@@ -344,7 +357,8 @@ fn restore_archive(
     Ok(())
 }
 
-/// The root script that replaces an app's data folder with an archive.
+/// The root script that replaces an app's data folder with an archive. The media folder is
+/// not replaced: its files are the user's own, so the archive is unpacked over them.
 ///
 /// The owner, mode and SELinux label are read before extracting: the folder was made by
 /// the installer for the app's current uid, which can differ from the uid in the archive.
@@ -355,11 +369,19 @@ fn data_script(package: &str, layer: Layer, remote: &str, sdk: u32, stop: bool) 
     let remote = shell::quote(remote);
     let prepare = match layer {
         Layer::External => format!("mkdir -p {target}"),
+        Layer::Media => format!(
+            "mkdir -p {parent} && if [ -d {target} ]; then info=$(stat -c %u:%g {target}) && \
+             label=$(ls -dZ {target} | cut -d' ' -f1); fi"
+        ),
         _ => format!(
             "info=$(stat -c '%u:%g %a' {target}) && owner=${{info% *}} && mode=${{info#* }} && \
              label=$(ls -dZ {target} | cut -d' ' -f1)"
         ),
     };
+    let relabel = format!(
+        "case \"$label\" in u:object_r:*) chcon -hR \"$label\" {target};; \
+         *) restorecon -RF {target};; esac"
+    );
     let finish = match layer {
         Layer::External => {
             // Since Android 11 the app owns its folder there; before that media_rw does.
@@ -370,24 +392,35 @@ fn data_script(package: &str, layer: Layer, remote: &str, sdk: u32, stop: bool) 
             };
             format!("chown -hR {owner} {target} && restorecon -RF {target}")
         }
-        _ => format!(
-            "chown -hR $owner {target} && chmod $mode {target} && \
-             case \"$label\" in u:object_r:*) chcon -hR \"$label\" {target};; \
-             *) restorecon -RF {target};; esac"
-        ),
+        Layer::Media => {
+            // A new folder gets what Android gives one: media_rw with the app's media group.
+            let fresh = if sdk >= 30 {
+                format!(
+                    "uid=$(stat -c %u /data/data/{package}) && \
+                     if [ $uid -ge 10000 ] && [ $uid -le 19999 ]; then \
+                     info=1023:$((uid + 20000)); else info=1023:1023; fi"
+                )
+            } else {
+                "info=1023:1023".to_string()
+            };
+            format!(
+                "{{ [ -n \"$info\" ] || {{ {fresh}; }}; }} && chown -hR $info {target} && {relabel}"
+            )
+        }
+        _ => format!("chown -hR $owner {target} && chmod $mode {target} && {relabel}"),
     };
     let halt = if stop {
         format!("am force-stop {package}")
     } else {
         "true".to_string()
     };
-    let steps = [
-        prepare,
-        halt,
-        format!("find {target} -mindepth 1 -maxdepth 1 ! -name lib -exec rm -rf {{}} +"),
-        format!("tar -xf {remote} -C {parent}"),
-        finish,
-    ];
+    let wipe = (layer != Layer::Media)
+        .then(|| format!("find {target} -mindepth 1 -maxdepth 1 ! -name lib -exec rm -rf {{}} +"));
+    let steps: Vec<String> = [Some(prepare), Some(halt), wipe]
+        .into_iter()
+        .flatten()
+        .chain([format!("tar -xf {remote} -C {parent}"), finish])
+        .collect();
     format!(
         "({}); status=$?; rm -f {remote}; exit $status",
         steps.join(" && ")
@@ -513,6 +546,8 @@ mod tests {
         RestoreOptions {
             restore_obb: true,
             restore_data: data,
+            restore_external: data,
+            restore_media: data,
             restore_permissions: false,
             verify_hash: false,
         }
@@ -525,6 +560,50 @@ mod tests {
             .on("getprop", "34\n")
             .on("push", "")
             .on("su -c", "")
+    }
+
+    #[test]
+    fn media_is_unpacked_over_what_is_there() {
+        let script = data_script("com.a", Layer::Media, "/data/local/tmp/x.tar", 34, true);
+        assert!(!script.contains("rm -rf"), "{script}");
+        assert!(script.contains("-C /data/media/0/Android/media &&"));
+        assert!(script.contains("info=1023:$((uid + 20000))"));
+        let stat = script.find("stat -c %u:%g").unwrap();
+        assert!(stat < script.find("tar -xf").unwrap());
+    }
+
+    #[test]
+    fn restores_only_the_chosen_parts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("com.a_1");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("data_ext.tar"), b"e").unwrap();
+        std::fs::write(dir.join("media.tar"), b"m").unwrap();
+        let extras = [
+            (ExtraKind::ExternalData, "data_ext.tar"),
+            (ExtraKind::Media, "media.tar"),
+        ]
+        .map(|(kind, stored)| ExtraFile {
+            kind,
+            stored: stored.into(),
+            size: 1,
+            sha256: String::new(),
+        });
+        backup_with(&dir, extras.to_vec());
+        let fake = rooted_fake();
+        let mut opts = options(false);
+        opts.restore_media = true;
+        restore(
+            Device::new(&fake, "X"),
+            &dir,
+            &opts,
+            &TaskHandle::default(),
+            &Reporter::silent(),
+        )
+        .unwrap();
+        let calls = fake.calls().join("\n");
+        assert!(calls.contains("easyadb-com.a-media.tar"));
+        assert!(!calls.contains("data_ext") && !calls.contains("easyadb-com.a-data.tar"));
     }
 
     #[test]

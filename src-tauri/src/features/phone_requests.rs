@@ -1,6 +1,6 @@
 //! Jobs that the phone asks of the PC, and the record of what the PC has taken.
 //!
-//! EasyAndroid cannot reach the PC over the network (it has no INTERNET permission), so the two
+//! EasyADB cannot reach the PC over the network (it has no INTERNET permission), so the two
 //! talk through a folder on the phone that the PC reads with adb. See "Posta kutusu" in
 //! `docs/specs/EASYANDROID_INTEROP.md`.
 
@@ -67,6 +67,8 @@ pub struct Request {
     pub obb: bool,
     #[serde(default)]
     pub external_data: bool,
+    #[serde(default)]
+    pub media: bool,
     #[serde(default)]
     pub names: Vec<String>,
     #[serde(default)]
@@ -148,6 +150,7 @@ impl Request {
                         include_obb: self.obb,
                         include_data: self.data,
                         include_external: self.external_data,
+                        include_media: self.media,
                     },
                 })
             }
@@ -205,6 +208,7 @@ impl Request {
             (self.obb, "obb"),
             (self.data, "data"),
             (self.external_data, "external"),
+            (self.media, "media"),
         ]
         .into_iter()
         .filter(|(on, _)| *on)
@@ -236,7 +240,7 @@ pub struct Poll {
     pub running: Option<String>,
 }
 
-/// Reads the output of [`poll_script`]. `None` means EasyAndroid is not on the phone.
+/// Reads the output of [`poll_script`]. `None` means EasyADB is not on the phone.
 pub fn parse_poll(out: &str) -> Option<Poll> {
     if out.trim_start().starts_with("@@none") {
         return None;
@@ -673,7 +677,7 @@ fn clear_skip(id: &str) -> String {
     format!("[ \"$(cat {BOX}/skip 2>/dev/null)\" = {id} ] && rm -f {BOX}/skip; true")
 }
 
-/// One visit to one phone. Returns its `ro.serialno` when EasyAndroid is installed on it.
+/// One visit to one phone. Returns its `ro.serialno` when EasyADB is installed on it.
 fn visit(
     app: &AppHandle,
     runner: &Arc<dyn AdbRunner>,
@@ -877,6 +881,7 @@ fn handle(
                 data: request.data,
                 obb: request.obb,
                 external_data: request.external_data,
+                media: request.media,
                 seconds: crate::features::phone_batches::ASK_WAIT.as_secs() as u32,
             };
             requests
@@ -1012,7 +1017,7 @@ impl RunningJob {
             Err(err) if err.code == ErrorCode::Cancelled => {
                 ("cancelled", Some(err.detail.clone()), vec![])
             }
-            // "failed" ends the wait of an EasyAndroid that does not know about skipping.
+            // "failed" ends the wait of an EasyADB that does not know about skipping.
             Err(err) if err.code == ErrorCode::Skipped => {
                 ("failed", Some("skipped".to_string()), vec![])
             }
@@ -1097,7 +1102,7 @@ impl RunningJob {
         let root = backup_root(&self.app)?;
         match &self.work {
             Work::App { package, options } => {
-                let wants_data = options.include_data || options.include_external;
+                let wants_data = options.needs_root();
                 let has_root = wants_data && device::check_root(device);
                 if wants_data && !has_root {
                     return Err(AppError::new(ErrorCode::NotFound, "no root for the shell"));
@@ -1181,7 +1186,7 @@ pub fn record_pc_backup(device: Device, dir: &std::path::Path) {
         "createdAt": manifest.created_at,
     });
     let path = format!("{BOX}/pc-backups.json");
-    // Only phones with EasyAndroid get the folder, and only EasyAndroid reads the file.
+    // Only phones with EasyADB get the folder, and only EasyADB reads the file.
     let Ok(current) = device.script(&format!(
         "pm path {EASYANDROID_PACKAGE} >/dev/null 2>&1 && {{ mkdir -p {BOX}; cat {path} 2>/dev/null; true; }}"
     )) else {
@@ -1246,7 +1251,7 @@ pub async fn is_easyandroid_ready(state: State<'_, AppState>, serial: String) ->
     .await
 }
 
-/// For a phone with EasyAndroid that the PC does not trust yet: its id, which trust is kept by.
+/// For a phone with EasyADB that the PC does not trust yet: its id, which trust is kept by.
 #[tauri::command]
 #[specta::specta]
 pub async fn new_phone_to_trust(

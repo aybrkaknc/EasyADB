@@ -1,4 +1,4 @@
-//! Backups EasyAndroid made on the phone: find them, copy them to the PC, copy PC backups back
+//! Backups EasyADB made on the phone: find them, copy them to the PC, copy PC backups back
 //! and remove the phone copies once the PC has them.
 //!
 //! The folders keep their format, so once they are on the PC they are ordinary backups.
@@ -18,7 +18,7 @@ use crate::error::{AppError, AppResult, ErrorCode};
 use crate::features::{device, system_backup};
 use crate::tasks::{Reporter, TaskHandle};
 
-/// EasyAndroid's default backup folder.
+/// EasyADB's default backup folder.
 pub const PHONE_ROOT: &str = "/sdcard/EasyAndroid/Backups";
 const MARK: &str = "@@@@ ";
 
@@ -85,7 +85,7 @@ impl Found {
                             .map(|f| (f.stored.clone(), f.size, f.sha256.clone())),
                     )
                     .collect(),
-                needs_root: m.has_data(),
+                needs_root: m.needs_root(),
             },
             Found::Files(set) => Parts {
                 manifest: fileset::FILES_MANIFEST,
@@ -132,7 +132,7 @@ fn split_manifests(out: &str) -> Vec<Listed> {
         .collect()
 }
 
-/// Backups on the phone, newest first. A phone without EasyAndroid backups gives an empty list.
+/// Backups on the phone, newest first. A phone without EasyADB backups gives an empty list.
 pub fn list(device: Device, local_root: &Path) -> Vec<PhoneBackup> {
     let mut found: Vec<PhoneBackup> = read_manifests(device)
         .into_iter()
@@ -141,7 +141,7 @@ pub fn list(device: Device, local_root: &Path) -> Vec<PhoneBackup> {
             Some(match Found::parse(&file, &text).ok()? {
                 Found::App(m) => PhoneBackup {
                     on_pc,
-                    needs_root: m.has_data(),
+                    needs_root: m.needs_root(),
                     total_bytes: m.total_bytes() as f64,
                     id,
                     package: m.package,
@@ -472,7 +472,7 @@ fn remote_sha(device: Device, path: &str) -> AppResult<String> {
         .ok_or_else(|| AppError::new(ErrorCode::AdbFailed, path))
 }
 
-/// Copies a PC backup into the phone's backup folder, so that EasyAndroid can restore it.
+/// Copies a PC backup into the phone's backup folder, so that EasyADB can restore it.
 /// Every file is checked on the phone and the manifest goes last. Never overwrites.
 pub fn push(
     device: Device,

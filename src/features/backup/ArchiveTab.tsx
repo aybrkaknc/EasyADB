@@ -43,7 +43,7 @@ export function ArchiveTab({ device }: { device: DeviceEntry | null }) {
     const serial = device.serial;
     const ok = await confirm(
       t("backup.archive.batchConfirm", { count: batchItems.length }),
-      batchItems.some((b) => b.hasData),
+      batchItems.some((b) => b.hasData || b.hasExternal),
     );
     if (!ok) return;
     await restoreAll(serial, batchItems);
@@ -64,6 +64,8 @@ export function ArchiveTab({ device }: { device: DeviceEntry | null }) {
             const report = await commands.startRestore(taskId, serial, backup.id, {
               restoreObb: backup.hasObb,
               restoreData: backup.hasData && rootAccess.isRoot,
+              restoreExternal: backup.hasExternal && rootAccess.isRoot,
+              restoreMedia: backup.hasMedia && rootAccess.isRoot,
               restorePermissions: restorePermissions && backup.permissionCount > 0,
               verifyHash: settings.verifyHashOnRestore,
             });
@@ -169,7 +171,9 @@ export function ArchiveTab({ device }: { device: DeviceEntry | null }) {
           </div>
         </div>
       )}
-      {backups.data?.some((b) => selection.has(b.id) && b.hasData) && (
+      {backups.data?.some(
+        (b) => selection.has(b.id) && (b.hasData || b.hasExternal || b.hasMedia),
+      ) && (
         <div className="px-6 pb-3">
           <RootStatus root={rootAccess} />
         </div>
@@ -200,7 +204,9 @@ export function ArchiveTab({ device }: { device: DeviceEntry | null }) {
                     <span className="text-[13px] text-white/40">{backup.versionName}</span>
                   )}
                   {backup.hasData && <Badge tone="neon">{t("backup.archive.data")}</Badge>}
+                  {backup.hasExternal && <Badge>{t("backup.archive.external")}</Badge>}
                   {backup.hasObb && <Badge>{t("backup.archive.obb")}</Badge>}
+                  {backup.hasMedia && <Badge>{t("backup.archive.media")}</Badge>}
                 </div>
                 <p className="truncate text-[13px] text-white/40">
                   {backup.package} | {formatDate(backup.createdAt, i18n.language)} |{" "}

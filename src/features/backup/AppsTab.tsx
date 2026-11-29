@@ -1,5 +1,5 @@
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Database, FolderOpen, Package, PackageSearch } from "lucide-react";
+import { Database, FolderOpen, Image, Lock, Package, PackageSearch } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Virtuoso } from "react-virtuoso";
@@ -7,7 +7,7 @@ import { Virtuoso } from "react-virtuoso";
 import { type AppInfo, type AppSize, commands, type DeviceEntry } from "../../bindings";
 import { useRoot } from "../../shared/hooks/useRoot";
 import { useSelection } from "../../shared/hooks/useSelection";
-import { reportOutcomes, runJob } from "../../shared/jobs/store";
+import { reportOutcomes, runJob, useIdle } from "../../shared/jobs/store";
 import { cn } from "../../shared/lib/cn";
 import { appName, formatBytes } from "../../shared/lib/format";
 import { Button } from "../../shared/ui/Button";
@@ -16,10 +16,22 @@ import { EmptyState, Spinner } from "../../shared/ui/Feedback";
 import { Panel } from "../../shared/ui/Panel";
 import { InfoTip } from "../../shared/ui/InfoTip";
 import { RootMark } from "../../shared/ui/RootMark";
+import { PhoneCopiesDialog, type PhoneCopy } from "./PhoneCopiesDialog";
 import { RootStatus } from "./RootStatus";
 import { PhoneDataTab } from "./PhoneDataTab";
+import { type PhoneChoice, runPhoneData } from "./phoneData";
 
 type Filter = "user" | "system" | "all";
+
+/** The parts of an app backup besides the APKs, as the panel and the rows list them. */
+const PARTS = [
+  { key: "data", bytes: "dataBytes", icon: Database, tone: "text-yellow-400", root: true },
+  { key: "external", bytes: "externalBytes", icon: FolderOpen, tone: "text-green-400", root: true },
+  { key: "obb", bytes: "obbBytes", icon: Package, tone: "text-blue-400", root: false },
+  { key: "media", bytes: "mediaBytes", icon: Image, tone: "text-pink-400", root: true },
+] as const;
+
+type Options = Record<(typeof PARTS)[number]["key"], boolean>;
 
 function BackupOptionsPanel({
   value,
@@ -27,69 +39,49 @@ function BackupOptionsPanel({
   root,
   totals,
 }: {
-  value: { obb: boolean; data: boolean; external: boolean };
-  onChange: (v: Partial<typeof value>) => void;
+  value: Options;
+  onChange: (v: Partial<Options>) => void;
   root: ReturnType<typeof useRoot>;
-  /** What the selected apps hold, per part; null when none is selected. */
-  totals: { obb: number; data: number; external: number } | null;
+  /** What the selected apps hold, per part and for the APKs; null when none is selected. */
+  totals: Record<keyof Options | "apk", number> | null;
 }) {
   const { t } = useTranslation();
-  const size = (bytes: number | undefined, tone: string) =>
-    totals && (bytes ?? 0) > 0 ? (
-      <span className={`ml-auto  tabular-nums ${tone}`}>{formatBytes(bytes ?? 0)}</span>
-    ) : null;
   return (
     <Panel title={t("backup.options.title")}>
       <div className="flex flex-col gap-2.5">
-        <Checkbox
-          checked={value.obb}
-          onChange={(obb) => onChange({ obb })}
-          label={
-            <span className="flex w-full items-center gap-2">
-              <InfoTip text={t("backup.options.obbHint")}>
-                <span className="inline-flex items-center gap-1.5 ">
-                  <Package className="size-4 text-blue-400" />
-                  {t("backup.options.obb")}
-                </span>
-              </InfoTip>
-              {size(totals?.obb, "text-blue-400")}
-            </span>
-          }
-        />
-        <Checkbox
-          checked={value.data && root.isRoot}
-          onChange={(data) => onChange({ data })}
-          disabled={!root.isRoot}
-          label={
-            <span className="flex w-full items-center gap-2">
-              <InfoTip text={t("backup.options.dataHint")}>
-                <span className="inline-flex items-center gap-1.5 ">
-                  <Database className="size-4 text-yellow-400" />
-                  {t("backup.options.data")}
-                </span>
-              </InfoTip>
-              <RootMark />
-              {size(totals?.data, "text-yellow-400")}
-            </span>
-          }
-        />
-        <Checkbox
-          checked={value.external && root.isRoot}
-          onChange={(external) => onChange({ external })}
-          disabled={!root.isRoot}
-          label={
-            <span className="flex w-full items-center gap-2">
-              <InfoTip text={t("backup.options.externalHint")}>
-                <span className="inline-flex items-center gap-1.5 ">
-                  <FolderOpen className="size-4 text-green-400" />
-                  {t("backup.options.external")}
-                </span>
-              </InfoTip>
-              <RootMark />
-              {size(totals?.external, "text-green-400")}
-            </span>
-          }
-        />
+        <div className="flex items-center gap-2 text-white/70">
+          <span className="flex size-4 shrink-0 items-center justify-center border border-neon/50 bg-neon">
+            <Lock className="size-3 text-black" strokeWidth={3} />
+          </span>
+          {t("backup.options.apk")}
+          {totals && totals.apk > 0 && (
+            <span className="ml-auto tabular-nums">{formatBytes(totals.apk)}</span>
+          )}
+        </div>
+        {PARTS.map(({ key, icon: Icon, tone, root: needsRoot }) => (
+          <Checkbox
+            key={key}
+            checked={value[key] && (!needsRoot || root.isRoot)}
+            onChange={(on) => onChange({ [key]: on })}
+            disabled={needsRoot && !root.isRoot}
+            label={
+              <span className="flex w-full items-center gap-2">
+                <InfoTip text={t(`backup.options.${key}Hint`)}>
+                  <span className="inline-flex items-center gap-1.5 ">
+                    <Icon className={`size-4 ${tone}`} />
+                    {t(`backup.options.${key}`)}
+                  </span>
+                </InfoTip>
+                {needsRoot && <RootMark />}
+                {totals && totals[key] > 0 && (
+                  <span className={`ml-auto  tabular-nums ${tone}`}>
+                    {formatBytes(totals[key])}
+                  </span>
+                )}
+              </span>
+            }
+          />
+        ))}
         <RootStatus root={root} />
       </div>
     </Panel>
@@ -102,8 +94,36 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
   const selection = useSelection();
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [options, setOptions] = useState({ obb: true, data: false, external: false });
+  const [options, setOptions] = useState<Options>({
+    data: true,
+    external: false,
+    obb: false,
+    media: false,
+  });
   const root = useRoot(device.serial);
+  const idle = useIdle();
+  const [phoneChosen, setPhoneChosen] = useState<PhoneChoice[]>([]);
+  const [copies, setCopies] = useState<PhoneCopy[]>([]);
+  const details = useQuery({
+    queryKey: ["deviceDetails", device.serial],
+    queryFn: () => commands.getDeviceDetails(device.serial),
+    retry: false,
+  });
+  const phoneReady = details.data?.easyAndroid === true;
+  const counts = useQuery({
+    queryKey: ["phoneCounts", device.serial],
+    queryFn: () => commands.phoneCounts(device.serial),
+    enabled: phoneReady,
+    retry: false,
+  });
+  const togglePhone = (choice: PhoneChoice) =>
+    setPhoneChosen((list) =>
+      list.includes(choice) ? list.filter((c) => c !== choice) : [...list, choice],
+    );
+  // A part that needs root is left out without it, whatever its box said before.
+  const chosen = Object.fromEntries(
+    PARTS.map((p) => [p.key, options[p.key] && (!p.root || root.isRoot)]),
+  ) as Options;
 
   const apps = useQuery({
     queryKey: ["apps", device.serial],
@@ -156,25 +176,31 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
   );
   const partsOf = (size: AppSize | undefined) =>
     [
-      { key: "obb", name: t("backup.options.obb"), bytes: size?.obbBytes ?? 0, tone: "text-blue-400" },
-      { key: "data", name: t("backup.options.data"), bytes: size?.dataBytes ?? 0, tone: "text-yellow-400" },
       {
-        key: "external",
-        name: t("backup.options.external"),
-        bytes: size?.externalBytes ?? 0,
-        tone: "text-green-400",
+        key: "apk",
+        name: t("backup.options.apk"),
+        bytes: size?.apkBytes ?? 0,
+        tone: "text-white/70",
       },
+      ...PARTS.map((p) => ({
+        key: p.key,
+        name: t(`backup.options.${p.key}`),
+        bytes: size?.[p.bytes] ?? 0,
+        tone: p.tone,
+      })),
     ].filter((part) => part.bytes > 0);
 
   const selectedIds = [...selection.ids].sort();
   const picked = selectedIds.map((pkg) => sizeOf.get(pkg));
   const totals =
     selectedIds.length > 0
-      ? {
-          obb: picked.reduce((sum, size) => sum + (size?.obbBytes ?? 0), 0),
-          data: picked.reduce((sum, size) => sum + (size?.dataBytes ?? 0), 0),
-          external: picked.reduce((sum, size) => sum + (size?.externalBytes ?? 0), 0),
-        }
+      ? (Object.fromEntries([
+          ["apk", picked.reduce((sum, size) => sum + (size?.apkBytes ?? 0), 0)],
+          ...PARTS.map((p) => [
+            p.key,
+            picked.reduce((sum, size) => sum + (size?.[p.bytes] ?? 0), 0),
+          ]),
+        ]) as Record<keyof Options | "apk", number>)
       : null;
   const sizes = useQuery({
     queryKey: ["sizes", device.serial, selectedIds],
@@ -182,12 +208,30 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
     enabled: selectedIds.length > 0 && selectedIds.length <= 400,
   });
   const estimate = (sizes.data ?? []).reduce(
-    (sum, s) => sum + (s.apkBytes ?? 0) + (options.obb ? (s.obbBytes ?? 0) : 0),
+    (sum, size) =>
+      PARTS.reduce(
+        (total, p) => total + (chosen[p.key] ? (size[p.bytes] ?? 0) : 0),
+        sum + (size.apkBytes ?? 0),
+      ),
     0,
   );
   const allVisible = visible.length > 0 && visible.every((a) => selection.has(a.package));
 
-  const start = async (packages: string[]) => {
+  const start = async (chosenPackages: string[]) => {
+    // The smallest apps first; an app whose size is not known yet goes last.
+    const sizeOfApp = (pkg: string) => {
+      const s = sizeOf.get(pkg);
+      if (!s) return Number.POSITIVE_INFINITY;
+      return PARTS.reduce(
+        (sum, p) => sum + (chosen[p.key] ? (s[p.bytes] ?? 0) : 0),
+        s.apkBytes ?? 0,
+      );
+    };
+    const packages = [...chosenPackages].sort((a, b) => {
+      const x = sizeOfApp(a);
+      const y = sizeOfApp(b);
+      return x === y ? 0 : x < y ? -1 : 1;
+    });
     const name = (pkg: string) =>
       appName(installed.find((a) => a.package === pkg) ?? { package: pkg });
     const outcomes = await runJob({
@@ -195,17 +239,14 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
       serial: device.serial,
       device: device.model ?? device.serial,
       items: packages.map((pkg) => ({ key: pkg, name: name(pkg) })),
-      parts: [
-        "apk",
-        ...(options.obb ? ["obb"] : []),
-        ...(options.data && root.isRoot ? ["data"] : []),
-        ...(options.external && root.isRoot ? ["external"] : []),
-      ],
+      // In the order the backup copies them.
+      parts: ["apk", ...(["obb", "data", "external", "media"] as const).filter((p) => chosen[p])],
       run: ({ taskId }) =>
         commands.startBackup(taskId, device.serial, packages, {
-          includeObb: options.obb,
-          includeData: options.data && root.isRoot,
-          includeExternal: options.external && root.isRoot,
+          includeObb: chosen.obb,
+          includeData: chosen.data,
+          includeExternal: chosen.external,
+          includeMedia: chosen.media,
         }),
       report: (list) =>
         list.map((o) => {
@@ -223,6 +264,28 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
     selection.clear();
     void client.invalidateQueries({ queryKey: ["backups"] });
     if (outcomes.every((o) => !o.error)) onDone();
+  };
+
+  // The phone's data goes after the apps, with the same button.
+  const startPhone = async (choices: PhoneChoice[]) => {
+    const arrived = await runPhoneData(
+      t,
+      device,
+      choices,
+      (keys) => void startPhone(choices.filter((c) => keys.includes(c))),
+    );
+    if (!arrived) return;
+    setPhoneChosen([]);
+    for (const key of ["fileSets", "systemBackups", "phoneBackups"]) {
+      void client.invalidateQueries({ queryKey: [key] });
+    }
+    setCopies(arrived);
+  };
+
+  const active = selection.count > 0 || phoneChosen.length > 0;
+  const startAll = async () => {
+    if (selectedIds.length > 0) await start(selectedIds);
+    if (phoneChosen.length > 0 && phoneReady) await startPhone(phoneChosen);
   };
 
   const count = (f: Filter) =>
@@ -319,7 +382,14 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
           root={root}
           totals={totals}
         />
-        <div className="flex flex-col gap-2  text-white/70">
+        <PhoneDataTab
+          chosen={phoneChosen}
+          onToggle={togglePhone}
+          ready={phoneReady}
+          missing={!phoneReady && !details.isLoading}
+          counts={counts.data}
+        />
+        <div className="mt-auto flex flex-col gap-2 text-white/70">
           {selection.count > 0 && (
             <span>
               {t("backup.estimate", { size: sizes.isFetching ? "..." : formatBytes(estimate) })}
@@ -327,13 +397,21 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
           )}
           {filter !== "user" && <span className="text-warn/80">{t("backup.systemHint")}</span>}
         </div>
-        <Button onClick={() => void start(selectedIds)} disabled={selection.count === 0}>
-          {t("backup.start", { count: selection.count })}
+        <Button
+          onClick={() => void startAll()}
+          disabled={!active}
+          className={cn(
+            "min-h-14 py-3 text-lg",
+            active &&
+              "border-neon bg-neon font-bold text-black shadow-[0_0_18px_#00ff41] ring-2 ring-neon hover:bg-neon hover:text-black",
+          )}
+        >
+          {t("backup.go")}
         </Button>
-        <div className="mt-auto">
-          <PhoneDataTab device={device} />
-        </div>
       </aside>
+      {copies.length > 0 && idle && (
+        <PhoneCopiesDialog serial={device.serial} copies={copies} onClose={() => setCopies([])} />
+      )}
     </div>
   );
 }

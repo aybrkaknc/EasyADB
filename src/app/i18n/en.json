@@ -41,7 +41,7 @@
   },
   "phone": {
     "title": "Backups found on the phone",
-    "body": "{{count}} EasyAndroid backups were found on this phone. Copy them to the backup folder on this PC? You can restore them later from the Restore tab.",
+    "body": "{{count}} EasyADB backups were found on this phone. Copy them to the backup folder on this PC? You can restore them later from the Restore tab.",
     "rootWarning": "Some of these backups contain app data that needs root. Allow root for the shell on the phone when it asks; without it those files may not be readable and you can get errors.",
     "system": "{{count}} system settings files were found too. They can hold saved Wi-Fi passwords in plain text.",
     "more": "and {{count}} more",
@@ -159,7 +159,7 @@
     "phone_expired": "Nobody answered on the phone within 2 minutes.",
     "not_supported": "This phone does not offer that, or refused the change.",
     "phone_no_space": "There is not enough free space on the phone.",
-    "phone_outdated": "EasyAndroid on the phone is too old for this. Update it and try again."
+    "phone_outdated": "EasyADB on the phone is too old for this. Update it and try again."
   },
   "task": {
     "cancel": "Cancel",
@@ -168,7 +168,7 @@
     "done": "Done",
     "stage": {
       "apk": "Copying APK",
-      "obb": "Copying OBB",
+      "obb": "Copying expansion files",
       "data": "Copying data",
       "verify": "Verifying",
       "install": "Installing",
@@ -182,9 +182,10 @@
       "prepare": "Preparing",
       "speed": "Measuring",
       "phone_wait": "Handed to the phone",
-      "phone_open": "Opening EasyAndroid on the phone",
+      "phone_open": "Opening EasyADB on the phone",
       "phone_approval": "Waiting for approval on the phone",
-      "external": "Copying external data"
+      "external": "Copying external data",
+      "media": "Copying media"
     }
   },
   "notify": {
@@ -193,7 +194,7 @@
   },
   "device": {
     "info": {
-      "title": "Device information",
+      "title": "Software",
       "model": "Model",
       "manufacturer": "Manufacturer",
       "android": "Android",
@@ -208,7 +209,7 @@
       "unlocked": "Unlocked",
       "found": "Found",
       "notFound": "Not found",
-      "easyAndroid": "EasyAndroid",
+      "easyAndroid": "EasyADB",
       "installed": "Installed",
       "notInstalled": "Not installed"
     },
@@ -251,16 +252,19 @@
       "all": "All"
     },
     "search": "Search apps",
+    "go": "BACK UP",
     "options": {
       "title": "Options",
-      "obb": "OBB",
+      "apk": "APKs",
+      "obb": "Expansion",
       "data": "Data",
-      "external": "External data",
+      "external": "Ext. Data",
+      "media": "Media",
       "obbHint": "Large extra files of the app: game graphics, sounds, extra content. Without them some apps do not start.",
       "dataHint": "The app's own data: sign-in, settings, progress, databases. Needs root.",
-      "externalHint": "The app's files on shared storage (Android/data): downloads, media, some game saves. Needs root."
+      "externalHint": "The app's files on shared storage (Android/data): downloads, caches of content, some game saves. Needs root.",
+      "mediaHint": "The app's folder in Android/media, for example chat photos and videos. Can be very large. Needs root."
     },
-    "start": "Back up {{count}} apps",
     "estimate": "Estimated size: {{size}}",
     "systemHint": "System apps usually cannot be installed on another device.",
     "empty": "No apps found",
@@ -272,11 +276,13 @@
       "delete": "Delete",
       "deleteConfirm": "Delete the backup of {{name}}? This cannot be undone.",
       "data": "Data",
-      "obb": "OBB",
+      "obb": "Expansion",
+      "external": "Ext. Data",
+      "media": "Media",
       "exported": "Exported to {{path}}",
       "imported": "Backup imported",
       "restoreSelected": "Restore {{count}} selected",
-      "batchConfirm": "Restore {{count}} backups to the device? Apps are installed; where a backup has data and root is available, the app data is replaced.",
+      "batchConfirm": "Restore {{count}} backups to the device? Apps are installed; where root is available, Data and Ext. Data are replaced and media files are added.",
       "batchPermissions": "Also grant saved permissions"
     },
     "system": {
@@ -295,9 +301,12 @@
     },
     "restore": {
       "title": "Restore {{name}}",
-      "obb": "Restore OBB",
+      "obb": "Restore expansion files",
       "data": "Restore data (root)",
-      "dataConfirm": "Restoring app data replaces the current data of {{name}}. Continue?",
+      "external": "Restore Ext. Data (root)",
+      "media": "Restore media (root)",
+      "mediaHint": "Adds to the files on the phone and removes none. Files with the same name are replaced.",
+      "dataConfirm": "Restoring Data or Ext. Data replaces what {{name}} has now. Continue?",
       "verify": "Verify SHA-256 before restoring",
       "start": "Restore",
       "permissions": "Grant the app's saved permissions ({{count}})",
@@ -320,13 +329,13 @@
     },
     "fileSets": {
       "title": "File backups",
-      "send": "Send to phone"
+      "send": "Send to phone",
+      "count": "{{count}} records"
     },
     "phoneData": {
       "title": "Phone data",
       "system": "System settings",
-      "missing": "EasyAndroid is not installed on this phone.",
-      "start": "Ask the phone for {{count}} backups"
+      "missing": "EasyADB is not installed on this phone."
     }
   },
   "debloat": {
@@ -645,7 +654,7 @@
   },
   "trustPhone": {
     "title": "Trust this phone?",
-    "body": "EasyAndroid on this phone can ask this PC for backup and file jobs. Trusted phones start those jobs without asking. Speed tests always ask.",
+    "body": "EasyADB on this phone can ask this PC for backup and file jobs. Trusted phones start those jobs without asking. Speed tests always ask.",
     "yes": "Trust",
     "no": "Not now",
     "never": "Never ask"
@@ -745,10 +754,11 @@
     },
     "includes": "Includes: {{list}}",
     "option": {
-      "apk": "APK",
-      "obb": "OBB",
+      "apk": "APKs",
+      "obb": "Expansion",
       "data": "Data",
-      "external": "External data"
+      "external": "Ext. Data",
+      "media": "Media"
     },
     "trustHint": "Trust this phone to not be asked again. A trusted phone can start backups on this PC by itself. You can undo this in Settings.",
     "reject": "Reject",

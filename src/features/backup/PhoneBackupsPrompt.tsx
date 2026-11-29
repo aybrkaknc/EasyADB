@@ -17,7 +17,7 @@ function backupName(t: (key: string) => string, b: PhoneBackup) {
   return b.fileKind ? t(`phone.kind.${b.fileKind}`) : appName(b);
 }
 
-/** Offers to copy EasyAndroid backups found on the phone into the PC backup folder. */
+/** Offers to copy EasyADB backups found on the phone into the PC backup folder. */
 export function PhoneBackupsPrompt() {
   const { t } = useTranslation();
   const client = useQueryClient();

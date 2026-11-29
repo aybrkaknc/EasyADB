@@ -194,7 +194,7 @@ pub fn pull_checked(
     Ok(stored)
 }
 
-/// Decompresses a zstd file (EasyAndroid format 2 archives) into `dest` as a plain tar,
+/// Decompresses a zstd file (EasyADB format 2 archives) into `dest` as a plain tar,
 /// so the device does not need a `zstd` program.
 pub fn decompress_zstd(src: &Path, dest: &Path, task: &TaskHandle) -> AppResult<()> {
     let bad = |e: &dyn std::fmt::Display| AppError::new(ErrorCode::BackupInvalid, e.to_string());

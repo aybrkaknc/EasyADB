@@ -12,7 +12,7 @@ const openModule = (page: Page, name: string) =>
 test("shows the connected device and its details", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Select device" })).toContainText("Pixel 7");
-  await expect(page.getByText("Device information")).toBeVisible();
+  await expect(page.getByText("Software", { exact: true })).toBeVisible();
   await expect(page.getByText("UQ1A.240205.002")).toBeVisible();
 });
 
@@ -32,7 +32,7 @@ test("backs up a selected app and lists it in the archive", async ({ page }) => 
   await openModule(page, "Back up");
   await page.getByText("Spotify", { exact: true }).click();
   await expect(page.getByText("Estimated size: 23.8 MB")).toBeVisible();
-  await page.getByRole("button", { name: "Back up 1 apps" }).click();
+  await page.getByRole("button", { name: "BACK UP", exact: true }).click();
   await expect(page.getByRole("dialog").getByText("Backup completed")).toBeVisible();
   await page.getByRole("button", { name: "OK" }).click();
   await expect(
@@ -162,7 +162,7 @@ test("asks whether to restore saved permissions", async ({ page }) => {
   await page.goto("/");
   await openModule(page, "Back up");
   await page.getByText("Spotify", { exact: true }).click();
-  await page.getByRole("button", { name: "Back up 1 apps" }).click();
+  await page.getByRole("button", { name: "BACK UP", exact: true }).click();
   await page.getByRole("button", { name: "OK" }).click();
   await expect(page.getByText("com.spotify.music | ")).toBeVisible();
 
@@ -310,7 +310,10 @@ test("opens the tools inside the settings", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
   await openModule(page, "Home");
   await openModule(page, "Settings");
-  await expect(page.getByRole("button", { name: "Logcat", exact: true })).not.toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Logcat", exact: true })).not.toHaveAttribute(
+    "aria-current",
+    "true",
+  );
   await expect(page.getByRole("button", { name: "Start", exact: true })).not.toBeVisible();
 });
 

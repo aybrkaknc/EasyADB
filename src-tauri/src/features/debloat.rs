@@ -42,7 +42,7 @@ const ALWAYS_PROTECTED: &[&str] = &[
     "com.android.shell",
 ];
 
-/// The same rule as EasyAndroid (`docs/specs/EASYANDROID_INTEROP.md`): the system packages
+/// The same rule as EasyADB (`docs/specs/EASYANDROID_INTEROP.md`): the system packages
 /// above and everything the UAD-NG list marks Unsafe.
 pub fn is_protected(package: &str) -> bool {
     ALWAYS_PROTECTED.contains(&package)

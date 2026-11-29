@@ -25,13 +25,7 @@ export type JobKind =
   | "deleteCopies";
 
 export type ItemState =
-  | "waiting"
-  | "running"
-  | "done"
-  | "warning"
-  | "skipped"
-  | "failed"
-  | "cancelled";
+  "waiting" | "running" | "done" | "warning" | "skipped" | "failed" | "cancelled";
 
 export interface JobItem {
   key: string;
@@ -184,11 +178,11 @@ export function secondsLeft(lane: Lane): number | null {
 }
 
 /** Steps whose numbers are bytes that travel. */
-const MOVES = ["apk", "obb", "data", "external", "files", "pull", "push"];
+const MOVES = ["apk", "obb", "data", "external", "media", "files", "pull", "push"];
 
 /** The steps of each kind of job, in the order they come. */
 export const STEPS: Record<JobKind, string[]> = {
-  app: ["apk", "obb", "data", "external"],
+  app: ["apk", "obb", "data", "external", "media"],
   folders: ["files"],
   pull: ["pull"],
   speed: [],

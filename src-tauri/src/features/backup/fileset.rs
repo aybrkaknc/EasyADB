@@ -1,7 +1,7 @@
-//! File backups made by EasyAndroid (`files.json`): messages, call logs, wallpapers, folders.
+//! File backups made by EasyADB (`files.json`): messages, call logs, wallpapers, folders.
 //!
 //! EasyADB only copies and checks them, and writes the folder kind itself when it streams
-//! folders from the phone. Restoring them is EasyAndroid's job. See
+//! folders from the phone. Restoring them is EasyADB's job. See
 //! `docs/specs/EASYANDROID_INTEROP.md`.
 
 use std::fs;
@@ -96,6 +96,9 @@ pub struct FileSet {
     pub created_at: String,
     pub device: DeviceSnapshot,
     pub items: Vec<Item>,
+    /// How many messages or calls a backup of those holds. Older backups do not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<u32>,
 }
 
 impl FileSet {
@@ -127,7 +130,7 @@ fn allowed(kind: Kind, parent: &str, names: &[String]) -> bool {
 }
 
 /// Parses and checks `files.json` text, wherever it was read from. Backups may come from
-/// anywhere and EasyAndroid extracts them as root, so only known places are accepted.
+/// anywhere and EasyADB extracts them as root, so only known places are accepted.
 pub fn parse(text: &str) -> AppResult<FileSet> {
     let set: FileSet = serde_json::from_str(text)
         .map_err(|e| AppError::new(ErrorCode::BackupInvalid, e.to_string()))?;
@@ -163,6 +166,7 @@ pub fn for_folders(
         created_at: now.to_rfc3339(),
         device,
         items,
+        count: None,
     }
 }
 
@@ -180,6 +184,8 @@ pub struct FileSetSummary {
     pub created_at: String,
     pub total_bytes: f64,
     pub device_model: String,
+    /// Messages or calls in the backup, when it says.
+    pub count: Option<u32>,
 }
 
 pub fn list(root: &Path) -> Vec<FileSetSummary> {
@@ -191,6 +197,7 @@ pub fn list(root: &Path) -> Vec<FileSetSummary> {
                 id,
                 kind: set.kind,
                 total_bytes: set.total_bytes() as f64,
+                count: set.count,
                 device_model: set.device.model,
                 created_at: set.created_at,
             })
@@ -213,6 +220,17 @@ mod tests {
             "names": ["calllog.db", "calllog.db-wal"], "stored": "0.tar", "size": 7, "sha256": "aa"
         }]
     }"#;
+
+    #[test]
+    fn reads_the_count_of_records_when_there_is_one() {
+        let text = r#"{"format":"easyandroid-files","version":1,"kind":"calls","appVersion":"1","createdAt":"2026-01-01T00:00:00+03:00","device":{"model":"M","serial":"s","androidVersion":"15","sdk":35},"items":[{"parent":"/data/data/com.android.providers.contacts/databases","names":["calllog.db"],"stored":"0.tar","size":1,"sha256":"a"}]}"#;
+        assert_eq!(parse(text).unwrap().count, None);
+        let counted = text.replace("\"version\":1,", "\"version\":1,\"count\":74,");
+        assert_eq!(parse(&counted).unwrap().count, Some(74));
+        // The phone writes null when it could not count.
+        let unknown = text.replace("\"version\":1,", "\"version\":1,\"count\":null,");
+        assert_eq!(parse(&unknown).unwrap().count, None);
+    }
 
     #[test]
     fn reads_an_easyandroid_file_set() {

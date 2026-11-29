@@ -116,6 +116,7 @@ const ask = {
   data: true,
   obb: false,
   externalData: false,
+  media: false,
   label: "",
   seconds: 120,
 };
@@ -249,6 +250,7 @@ const handlers: Record<string, (args: Args) => unknown> = {
     selinux: "Enforcing",
   }),
   list_device_apps: () => apps,
+  phone_counts: () => ({ messages: 100, calls: 74 }),
   get_app_sizes: (a) =>
     (a.packages as string[]).map((p) => ({ package: p, apkBytes: 25_000_000, obbBytes: 0 })),
   list_backups: () => state.backups,
@@ -273,6 +275,8 @@ const handlers: Record<string, (args: Args) => unknown> = {
         totalBytes: 25_000_000,
         hasObb: false,
         hasData: false,
+        hasExternal: false,
+        hasMedia: false,
         permissionCount: 3,
         deviceModel: "Pixel 7",
       });

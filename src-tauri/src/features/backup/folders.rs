@@ -1,7 +1,7 @@
 //! Folders of the phone's shared storage, streamed straight into a backup on the PC.
 //!
-//! The result is the same `files.json` backup that EasyAndroid makes on the phone, so
-//! EasyAndroid can restore it after it is sent back. See `docs/specs/EASYANDROID_INTEROP.md`.
+//! The result is the same `files.json` backup that EasyADB makes on the phone, so
+//! EasyADB can restore it after it is sent back. See `docs/specs/EASYANDROID_INTEROP.md`.
 
 use std::fs;
 use std::path::Path;

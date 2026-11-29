@@ -10,7 +10,7 @@ import { Button } from "../../shared/ui/Button";
 import { Dialog } from "../../shared/ui/Dialog";
 
 /**
- * Asks once per connected phone that has EasyAndroid whether this PC should trust it.
+ * Asks once per connected phone that has EasyADB whether this PC should trust it.
  * A phone that is not trusted yet cannot start backup or file jobs without asking.
  */
 export function TrustNewPhone() {

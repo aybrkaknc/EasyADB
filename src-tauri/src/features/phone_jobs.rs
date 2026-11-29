@@ -1,7 +1,7 @@
 //! Jobs that this PC leaves on the phone: backups that the phone makes for it (messages, call
 //! logs, wallpapers and system settings), and files that it is about to send.
 //!
-//! These are made by EasyAndroid, as root, so EasyADB leaves it a job in the shared folder, waits
+//! These are made by EasyADB, as root, so EasyADB leaves it a job in the shared folder, waits
 //! for it to say that it is done and then copies what it made. See "Posta kutusu" in
 //! `docs/specs/EASYANDROID_INTEROP.md`.
 
@@ -10,7 +10,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use specta::Type;
 use tauri::{AppHandle, State};
 
 use crate::adb::{Device, shell};
@@ -92,7 +93,7 @@ fn made(notes: &[String]) -> (Vec<String>, Vec<String>) {
     (ids, system)
 }
 
-/// The progress key that the frontend knows for a stage that EasyAndroid names.
+/// The progress key that the frontend knows for a stage that EasyADB names.
 fn stage_key(stage: &str) -> &'static str {
     match stage {
         "apk" => "apk",
@@ -133,7 +134,7 @@ fn told(status: JobStatus) -> Told {
     }
 }
 
-/// Hands one job to EasyAndroid and waits for it. Returns the notes of the finished job.
+/// Hands one job to EasyADB and waits for it. Returns the notes of the finished job.
 fn one_job(
     device: Device,
     pc: &Pc,
@@ -264,7 +265,7 @@ fn answer(status: &JobStatus) -> Answer {
         "rejected" => no(ErrorCode::PhoneRejected, ""),
         "expired" => no(ErrorCode::PhoneExpired, ""),
         "cancelled" => no(ErrorCode::Cancelled, "phone"),
-        // An EasyAndroid that does not know this kind of job says so.
+        // An EasyADB that does not know this kind of job says so.
         "failed" => match &status.error {
             Some(error) if error.starts_with("unsupported") => no(ErrorCode::PhoneOutdated, ""),
             error => no(ErrorCode::Busy, error.as_deref().unwrap_or_default()),
@@ -292,8 +293,8 @@ fn phone_clock(device: Device) -> AppResult<u64> {
         .map_err(|_| AppError::new(ErrorCode::AdbFailed, "phone clock"))
 }
 
-/// Asks EasyAndroid to allow files from this PC. `None` means that the phone cannot ask (no
-/// EasyAndroid, no root, or no answer from it), and the files go without a question.
+/// Asks EasyADB to allow files from this PC. `None` means that the phone cannot ask (no
+/// EasyADB, no root, or no answer from it), and the files go without a question.
 pub fn ask_to_receive(
     device: Device,
     pc: &Pc,
@@ -554,7 +555,7 @@ fn watch_json(id: &str, created: u64, items: &[String], parts: &[&str], pc: &Pc)
     .to_string()
 }
 
-/// Leaves EasyAndroid a job that shows a backup of this PC. `None` when it cannot show it.
+/// Leaves EasyADB a job that shows a backup of this PC. `None` when it cannot show it.
 fn leave_watch(device: Device, pc: &Pc, items: &[String], parts: &[&str]) -> Option<String> {
     let installed = device
         .shell(&["pm", "path", EASYANDROID_PACKAGE])
@@ -577,7 +578,7 @@ fn leave_watch(device: Device, pc: &Pc, items: &[String], parts: &[&str]) -> Opt
     Some(id)
 }
 
-/// Runs `work`, a backup of this PC, while EasyAndroid shows how far it is. A cancel on the phone
+/// Runs `work`, a backup of this PC, while EasyADB shows how far it is. A cancel on the phone
 /// cancels `task`, and a skip leaves the running app out. The backup never waits for the phone:
 /// without an answer it runs the same. `parts` is empty for a backup of folders.
 ///
@@ -640,7 +641,7 @@ pub fn watched<T>(
     (result, stopped_there.load(Ordering::SeqCst))
 }
 
-/// The service is private to EasyAndroid; root may start it.
+/// The service is private to EasyADB; root may start it.
 fn start_service(device: Device) {
     let _ = device.su(&format!(
         "am start-foreground-service --user 0 -n {EASYANDROID_PACKAGE}/.job.JobService"
@@ -658,7 +659,7 @@ fn open_app(device: Device) {
     ]);
 }
 
-/// Asks EasyAndroid for the backups and copies them to the PC. A system snapshot never holds
+/// Asks EasyADB for the backups and copies them to the PC. A system snapshot never holds
 /// Wi-Fi passwords here, because the phone leaves the networks out.
 pub fn run(
     device: Device,
@@ -730,10 +731,81 @@ pub async fn start_phone_job(
     result
 }
 
+/// How many records the phone holds. `None` where the phone did not say.
+#[derive(Debug, Clone, Default, Serialize, Type, PartialEq)]
+pub struct PhoneCounts {
+    pub messages: Option<u32>,
+    pub calls: Option<u32>,
+}
+
+/// Reads `data="messages=100 calls=74"` from the output of `am broadcast`.
+fn parse_counts(output: &str) -> PhoneCounts {
+    let data = output
+        .split_once("data=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map_or("", |(data, _)| data);
+    let mut counts = PhoneCounts::default();
+    for part in data.split_whitespace() {
+        match part.split_once('=') {
+            Some(("messages", n)) => counts.messages = n.parse().ok(),
+            Some(("calls", n)) => counts.calls = n.parse().ok(),
+            _ => {}
+        }
+    }
+    counts
+}
+
+/// Asks EasyADB how many messages and calls the phone holds. Only root may ask, and nothing is
+/// shown on the phone. A phone without root or without an app that answers gives nothing.
+pub fn counts(device: Device) -> PhoneCounts {
+    device
+        .su(&format!(
+            "am broadcast --user 0 --include-stopped-packages -n {EASYANDROID_PACKAGE}/.job.CountReceiver"
+        ))
+        .map(|out| parse_counts(&out))
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn phone_counts(state: State<'_, AppState>, serial: String) -> AppResult<PhoneCounts> {
+    let runner = state.runner()?;
+    blocking(move || Ok(counts(Device::new(&*runner, &serial)))).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::adb::fake::FakeAdb;
+
+    #[test]
+    fn reads_the_counts_of_the_phone() {
+        let fake = FakeAdb::new().on(
+            "am broadcast",
+            "Broadcasting: Intent { flg=0x400020 }\nBroadcast completed: result=0, data=\"messages=100 calls=74\"\n",
+        );
+        assert_eq!(
+            counts(Device::new(&fake, "X")),
+            PhoneCounts {
+                messages: Some(100),
+                calls: Some(74)
+            }
+        );
+        assert!(fake.calls()[0].contains(".job.CountReceiver"));
+    }
+
+    #[test]
+    fn a_phone_that_does_not_answer_gives_no_counts() {
+        for output in [
+            "Broadcast completed: result=0\n",
+            "Broadcast completed: result=0, data=\"\"\n",
+        ] {
+            assert_eq!(parse_counts(output), PhoneCounts::default());
+        }
+        assert_eq!(parse_counts("data=\"calls=3\"").messages, None);
+        let fake = FakeAdb::new().on_fail("am broadcast", "su: not found");
+        assert_eq!(counts(Device::new(&fake, "X")), PhoneCounts::default());
+    }
 
     fn pc() -> Pc {
         Pc {

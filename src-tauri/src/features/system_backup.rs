@@ -1,8 +1,8 @@
-//! System snapshots made by EasyAndroid (`system_<date>-<time>.json`): common settings,
+//! System snapshots made by EasyADB (`system_<date>-<time>.json`): common settings,
 //! default apps and Wi-Fi networks, the things a new ROM loses besides apps.
 //!
 //! EasyADB only restores them. The blocked key list and the common key list are the same as
-//! EasyAndroid's (`docs/specs/EASYANDROID_INTEROP.md`), so both apps touch the same settings.
+//! EasyADB's (`docs/specs/EASYANDROID_INTEROP.md`), so both apps touch the same settings.
 
 use std::collections::BTreeMap;
 use std::path::Path;

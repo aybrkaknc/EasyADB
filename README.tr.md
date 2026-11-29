@@ -15,7 +15,7 @@
 <br />
 <div align="center">
   <a href="https://github.com/aybrkaknc/EasyADB">
-    <img src="docs/icons/icon.png" alt="EasyADB logosu" width="120">
+    <img src="docs/icons/android/play_store_512.png" alt="EasyADB logosu" width="120">
   </a>
 
   <h3 align="center">EasyADB</h3>
@@ -74,12 +74,12 @@ Ekran görüntüleri bir sonraki sürümle eklenecek.
 ### Özellikler
 
 * **Birden fazla cihaz:** USB ve Wi-Fi cihazları aynı anda, cihaz seçici ve yetkisiz ya da çevrimdışı cihazlar için adım adım yardım.
-* **Yedekleme ve geri yükleme:** APK ve bölünmüş APK'lar, OBB ve root varsa Veri ile Harici veri. Yedekler sürümlü bir manifest ve SHA-256 sağlama toplamlarıyla düz klasörlerdir, bu yüzden geri yükleme hızlıdır. Çalışma zamanı izinleri de kaydedilir ve geri yüklerken isteğe bağlı olarak tekrar verilir. Root yoksa yalnızca uygulama geri yüklenir ve verinin atlandığı size söylenir. Birden fazla yedeği seçip tek seferde geri yükleyebilirsiniz. Tek bir `.easybckp` dosyası olarak dışa veya içe aktarma.
-* **Doğrudan PC'ye:** Uygulamaları ve klasörleri telefonda yer kaplamadan bu bilgisayara akıtın, telefondaki EasyAndroid'den mesaj, arama kaydı, duvar kâğıdı ve sistem ayarı yedeklerini isteyin, telefonun yedekleri kendisinin başlatmasına izin verin. Her iş gerektiğinde sorulur, ilerlemesini ve nasıl bittiğini gösterir. Telefona bir kez güvenilir ve Ayarlar'dan geri alınır. Telefondaki kopyalar yalnızca PC kopyası doğrulandıktan ve siz onayladıktan sonra silinir. Her yedekleme işlemi tarih ve saat adlı kendi klasörüne yazılır; içinde her uygulama için `paket - uygulama adı` klasörü olur. Süren uygulama yedeğinde **Bunu atla** ile tek uygulama bırakılabilir; burada başlatılan uygulama ve klasör yedeklerinin ilerlemesi EasyAndroid'de de görünür.
+* **Yedekleme ve geri yükleme:** APK ve bölünmüş APK'lar, Genişletme (OBB) dosyaları ve root varsa Veri, Harici veri (`Android/data`) ile Medya (`Android/media`). Her parça ayrı seçilir ve ayrı geri yüklenir; medya geri yükleme dosya ekler, hiçbirini silmez. Yedekler sürümlü bir manifest ve SHA-256 sağlama toplamlarıyla düz klasörlerdir, bu yüzden geri yükleme hızlıdır. Çalışma zamanı izinleri de kaydedilir ve geri yüklerken isteğe bağlı olarak tekrar verilir. Root yoksa yalnızca uygulama geri yüklenir ve verinin atlandığı size söylenir. Birden fazla yedeği seçip tek seferde geri yükleyebilirsiniz. Tek bir `.easybckp` dosyası olarak dışa veya içe aktarma.
+* **Doğrudan PC'ye:** Uygulamaları ve klasörleri telefonda yer kaplamadan bu bilgisayara akıtın, telefondaki EasyADB'den (mesaj ve arama sayıları görünerek) mesaj, arama kaydı, duvar kâğıdı ve sistem ayarı yedeklerini isteyin, telefonun yedekleri kendisinin başlatmasına izin verin. Her iş gerektiğinde sorulur, ilerlemesini ve nasıl bittiğini gösterir. Telefona bir kez güvenilir ve Ayarlar'dan geri alınır. Telefondaki kopyalar yalnızca PC kopyası doğrulandıktan ve siz onayladıktan sonra silinir. Her yedekleme işlemi tarih ve saat adlı kendi klasörüne yazılır; içinde her uygulama için `paket - uygulama adı` klasörü olur. Süren uygulama yedeğinde **Bunu atla** ile tek uygulama bırakılabilir; burada başlatılan uygulama ve klasör yedeklerinin ilerlemesi EasyADB'de de görünür.
 * **Debloater:** UAD-NG listesinden paket açıklamaları ve güvenlik seviyeleri, toplu devre dışı bırakma, etkinleştirme, kaldırma ve geri getirme, yeni bir ROM'dan sonra tekrar uygulanabilen profiller.
 * **Hata ayıklama:** **Ayarlar** ekranının sekmesi. USB ve kablosuz hata ayıklama tek yerde. QR kod veya eşleştirme koduyla eşleştirin, IP veya `adb tcpip` ile bağlanın, eşleşmiş telefonları kendiliğinden bağlayın, telefonun hata ayıklama ayarlarını değiştirin ve adb sunucusunu yönetin.
 * **Terminal:** **Ayarlar** ekranının sekmesi. adb ve fastboot komutlarını canlı çıktı, geçmiş, tamamlama ve iptal ile çalıştırır.
-* **Dosya Yöneticisi:** Cihaza göz atma ve arama, oluşturma, yeniden adlandırma, taşıma ve silme, bilgisayar ile cihaz arasında hız ve kalan süre göstererek dosya ve klasör kopyalama. Seçerek veya sürükleyip bırakarak yükleme, düğmelerle veya sağ tık menüsüyle. EasyAndroid kuruluysa telefon, güvenmediği bir bilgisayardan dosya almadan önce sorar ve ilerlemeyi gösterir.
+* **Dosya Yöneticisi:** Cihaza göz atma ve arama, oluşturma, yeniden adlandırma, taşıma ve silme, bilgisayar ile cihaz arasında hız ve kalan süre göstererek dosya ve klasör kopyalama. Seçerek veya sürükleyip bırakarak yükleme, düğmelerle veya sağ tık menüsüyle. EasyADB kuruluysa telefon, güvenmediği bir bilgisayardan dosya almadan önce sorar ve ilerlemeyi gösterir.
 * **Logcat:** Seviye ve etiket filtreli canlı günlük, vurgulamalı regex arama, dosyaya kaydetme ve dışa aktarma.
 * **Performans:** Canlı CPU, RAM, pil ve depolama, donanım bilgileri ve ağ ayrıntıları.
 * **Kurulum ve yeniden başlatma:** APK kurma, ZIP sideload ve sistem, kurtarma, önyükleyici, sideload veya fastbootd moduna yeniden başlatma.

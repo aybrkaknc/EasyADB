@@ -34,7 +34,7 @@ pub enum ErrorCode {
     /// The user of the phone said no, or did not answer.
     PhoneRejected,
     PhoneExpired,
-    /// EasyAndroid on the phone is too old for this.
+    /// EasyADB on the phone is too old for this.
     PhoneOutdated,
     /// The phone does not offer this, or refused the change.
     NotSupported,
