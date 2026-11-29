@@ -49,14 +49,13 @@ export function TitleBar() {
           title={label}
           aria-expanded={railOpen}
           onClick={toggleRail}
-          className="flex size-8 items-center justify-center text-neon/70 transition-colors hover:text-neon"
+          className="flex size-9 items-center justify-center text-neon transition-colors hover:bg-neon/10"
         >
-          {railOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+          {railOpen ? <PanelLeftClose className="size-5" /> : <PanelLeftOpen className="size-5" />}
         </button>
       </div>
       <div data-tauri-drag-region className="flex flex-1 items-center gap-2 px-4">
-        <span data-tauri-drag-region className="size-2 bg-neon" />
-        <span data-tauri-drag-region className="heading ">
+        <span data-tauri-drag-region className="heading inline-block normal-case animate-glitch text-lg">
           EasyADB
         </span>
       </div>

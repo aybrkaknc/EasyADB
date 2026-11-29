@@ -10,6 +10,80 @@
       background-color: rgb(0 255 65 / 0);
     }
   }
+  --animate-glitch: glitch 3s steps(1) infinite;
+  @keyframes glitch {
+    0% {
+      transform: none;
+      text-shadow: none;
+    }
+    6% {
+      transform: translateX(-1px);
+      text-shadow:
+        1px 0 var(--color-danger),
+        -1px 0 var(--color-neon);
+    }
+    9% {
+      transform: none;
+      text-shadow: none;
+    }
+    14% {
+      transform: translateX(1px);
+      text-shadow:
+        -1px 0 var(--color-danger),
+        1px 0 var(--color-neon);
+    }
+    17% {
+      transform: none;
+      text-shadow: none;
+    }
+    31% {
+      transform: translateX(-1px) skewX(-1deg);
+      text-shadow:
+        1px 0 var(--color-danger),
+        -1px 0 var(--color-neon);
+    }
+    34% {
+      transform: none;
+      text-shadow: none;
+    }
+    52% {
+      transform: translateX(-6px) skewX(-14deg);
+      text-shadow:
+        4px 0 var(--color-danger),
+        -4px 0 var(--color-neon),
+        0 0 6px var(--color-neon);
+    }
+    54% {
+      transform: translateX(5px) skewX(10deg);
+      text-shadow:
+        -4px 0 var(--color-danger),
+        4px 0 var(--color-neon);
+    }
+    56% {
+      transform: translateX(-2px) scaleY(1.15);
+      text-shadow:
+        2px 0 var(--color-danger),
+        -2px 0 var(--color-neon);
+    }
+    58% {
+      transform: none;
+      text-shadow: none;
+    }
+    80% {
+      transform: translateX(1px);
+      text-shadow:
+        1px 0 var(--color-danger),
+        -1px 0 var(--color-neon);
+    }
+    82% {
+      transform: none;
+      text-shadow: none;
+    }
+    100% {
+      transform: none;
+      text-shadow: none;
+    }
+  }
   --color-neon: #00ff41;
   --color-neon-dim: #00ff4133;
   --color-acid: #aaff00;
