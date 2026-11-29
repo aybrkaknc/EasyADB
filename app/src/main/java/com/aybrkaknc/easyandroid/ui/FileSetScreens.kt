@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,6 +32,10 @@ import com.aybrkaknc.easyandroid.MainViewModel
 import com.aybrkaknc.easyandroid.R
 import com.aybrkaknc.easyandroid.core.FileSetKind
 import com.aybrkaknc.easyandroid.core.Folder
+import com.aybrkaknc.easyandroid.core.Merged
+import com.aybrkaknc.easyandroid.core.PhoneCounts
+import com.aybrkaknc.easyandroid.core.RecordTable
+import com.aybrkaknc.easyandroid.core.SuRoot
 import com.aybrkaknc.easyandroid.core.StoredFileSet
 import com.aybrkaknc.easyandroid.core.PcLink
 import com.aybrkaknc.easyandroid.core.PcRequest
@@ -78,8 +83,18 @@ private fun StoredFileSet.summary(): String {
     if (set.kind == FileSetKind.MEDIA || set.kind == FileSetKind.FOLDERS) {
         parts += stringResource(R.string.fileset_folders_count, set.items.sumOf { it.names.size })
     }
+    set.count?.let { parts += pluralStringResource(R.plurals.record_count, it, it) }
     parts += formatSize(set.totalBytes)
     return parts.joinToString("  ")
+}
+
+/** How many calls or messages the phone holds now; null for other kinds and while it is counted. */
+@Composable
+fun phoneCount(kind: FileSetKind?, key: Any?): Int? {
+    val count by produceState<Int?>(null, kind, key) {
+        value = kind?.let { withContext(Dispatchers.IO) { runCatching { PhoneCounts.of(SuRoot, it) }.getOrNull() } }
+    }
+    return count
 }
 
 /** The saved backups of [kinds] and the button that makes a new one. The first kind is the one the button backs up. */
@@ -93,6 +108,8 @@ fun FileSetBackups(model: MainViewModel, kinds: List<FileSetKind>) {
     val list = stored ?: return Loading()
     val sets = list.fileSets.filter { it.set.kind in kinds }
     val kind = kinds.first()
+
+    val current = phoneCount(kind, stored)
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
@@ -110,6 +127,9 @@ fun FileSetBackups(model: MainViewModel, kinds: List<FileSetKind>) {
                     }
                 }
             }
+        }
+        current?.let {
+            Box(Modifier.padding(horizontal = 16.dp)) { Hint(pluralStringResource(R.plurals.record_count, it, it)) }
         }
         Button(
             { if (kind.fixed) backing = true else picking = true },
@@ -175,19 +195,24 @@ fun FileSetBackupDialog(kind: FileSetKind, onDismiss: () -> Unit, onConfirm: (Ta
 @Composable
 fun FileSetRestoreDialog(item: StoredFileSet, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val title = item.set.kind.title()
+    val merges = item.set.kind == FileSetKind.CALLS || item.set.kind == FileSetKind.MESSAGES
     ConfirmDialog(
         title = stringResource(R.string.fileset_restore_title, title),
         confirm = stringResource(R.string.restore),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     ) {
-        Text(
-            stringResource(if (item.set.kind.fixed) R.string.fileset_restore_replace else R.string.fileset_restore_files, title),
-            color = MaterialTheme.colorScheme.error,
-        )
+        if (merges) {
+            Text(stringResource(R.string.fileset_restore_merge))
+        } else {
+            Text(
+                stringResource(if (item.set.kind.fixed) R.string.fileset_restore_replace else R.string.fileset_restore_files, title),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         when (item.set.kind) {
             FileSetKind.WALLPAPER -> Hint(stringResource(R.string.fileset_hint_wallpaper))
-            FileSetKind.CALLS, FileSetKind.MESSAGES -> Hint(stringResource(R.string.fileset_hint_database))
+            FileSetKind.MESSAGES -> Hint(stringResource(R.string.fileset_hint_mms))
             else -> {}
         }
         Hint(item.id)
@@ -229,8 +254,16 @@ fun startFileRestore(model: MainViewModel, item: StoredFileSet) {
         info = { ItemInfo(createdAt = it.set.createdAt) },
         retry = { startFileRestore(model, item) },
     ) { stored, task ->
-        engine.restore(stored.id, task)
-        emptyList()
+        listOfNotNull(engine.restore(stored.id, task)?.let(::mergeLine))
+    }
+}
+
+private fun mergeLine(merged: Merged): UiText {
+    val counts = listOf(merged.added.toString(), merged.held.toString())
+    return if (merged.table == RecordTable.SMS) {
+        UiText(R.string.merge_result_messages, counts + merged.mms.toString())
+    } else {
+        UiText(R.string.merge_result_calls, counts)
     }
 }
 

@@ -25,6 +25,15 @@ class FileSetsTest {
     }
 
     @Test
+    fun readsTheCountOfRecordsWhenThereIsOne() {
+        val without = set("calls", "/data/data/com.android.providers.contacts/databases", "calllog.db")
+        assertNull(FileSet.parse(without).count)
+        val with = FileSet.parse(without.replace("\"version\":1,", "\"version\":1,\"count\":74,"))
+        assertEquals(74, with.count)
+        assertEquals(with, FileSet.parse(with.encode()))
+    }
+
+    @Test
     fun refusesPlacesThatAreNotTheirs() {
         val bad = listOf(
             set("media", "/data/data", "com.a"),

@@ -52,6 +52,7 @@ import com.aybrkaknc.easyandroid.R
 import com.aybrkaknc.easyandroid.core.AppException
 import com.aybrkaknc.easyandroid.core.Archive
 import com.aybrkaknc.easyandroid.core.ErrorCode
+import com.aybrkaknc.easyandroid.core.ExtraKind
 import com.aybrkaknc.easyandroid.core.FileKind
 import com.aybrkaknc.easyandroid.core.FileSetKind
 import com.aybrkaknc.easyandroid.core.RestoreOptions
@@ -75,7 +76,9 @@ fun formatDate(text: String): String = parseTimestamp(text)
 private fun StoredBackup.contents(): String {
     val parts = ArrayList<String>()
     if (manifest.has(FileKind.DATA)) parts += stringResource(R.string.part_data)
+    if (manifest.has(ExtraKind.EXTERNAL_DATA)) parts += stringResource(R.string.part_external)
     if (manifest.has(FileKind.OBB)) parts += stringResource(R.string.part_obb)
+    if (manifest.has(ExtraKind.MEDIA)) parts += stringResource(R.string.part_media)
     if (manifest.compressed) parts += "zstd"
     parts += formatSize(manifest.totalBytes)
     return parts.joinToString("  ")
@@ -365,16 +368,31 @@ private data class Conflicts(
 @Composable
 private fun RestoreDialog(backups: List<StoredBackup>, onDismiss: () -> Unit, onConfirm: (RestoreOptions) -> Unit) {
     var options by remember { mutableStateOf(RestoreOptions()) }
+    // A part that none of the chosen backups holds cannot be picked.
+    val hasData = backups.any { it.manifest.has(FileKind.DATA) || it.manifest.has(ExtraKind.DEVICE_DATA) }
+    val hasExternal = backups.any { it.manifest.has(ExtraKind.EXTERNAL_DATA) }
+    val hasObb = backups.any { it.manifest.has(FileKind.OBB) }
+    val hasMedia = backups.any { it.manifest.has(ExtraKind.MEDIA) }
+    val chosen = options.copy(
+        data = options.data && hasData, externalData = options.externalData && hasExternal,
+        obb = options.obb && hasObb, media = options.media && hasMedia,
+    )
     ConfirmDialog(
         title = stringResource(R.string.restore_count, backups.size),
         confirm = stringResource(R.string.restore),
-        onConfirm = { onConfirm(options) },
+        onConfirm = { onConfirm(chosen) },
         onDismiss = onDismiss,
-        enabled = options.app || options.data || options.obb || options.permissions,
+        enabled = chosen.run { app || data || externalData || obb || media || permissions },
     ) {
         CheckRow(stringResource(R.string.part_app), options.app) { options = options.copy(app = it) }
-        CheckRow(stringResource(R.string.part_all_data), options.data) { options = options.copy(data = it) }
-        CheckRow(stringResource(R.string.part_obb), options.obb) { options = options.copy(obb = it) }
+        CheckRow(stringResource(R.string.part_data), chosen.data, enabled = hasData) { options = options.copy(data = it) }
+        CheckRow(stringResource(R.string.part_external), chosen.externalData, enabled = hasExternal) {
+            options = options.copy(externalData = it)
+        }
+        CheckRow(stringResource(R.string.part_obb), chosen.obb, enabled = hasObb) { options = options.copy(obb = it) }
+        CheckRow(stringResource(R.string.part_media), chosen.media, enabled = hasMedia, hint = stringResource(R.string.part_media_restore_hint)) {
+            options = options.copy(media = it)
+        }
         CheckRow(stringResource(R.string.part_permissions), options.permissions, hint = stringResource(R.string.part_permissions_hint)) {
             options = options.copy(permissions = it)
         }

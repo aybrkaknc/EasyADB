@@ -1,4 +1,4 @@
-# EasyAndroid
+# EasyADB
 
 Kök Android uygulaması (Kotlin, Compose). EasyADB'nin yardımcısı. Hobi projesi, tek geliştirici.
 

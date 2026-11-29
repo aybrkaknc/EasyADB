@@ -181,7 +181,7 @@ fun startBackup(model: MainViewModel, apps: List<AppInfo>, options: BackupOption
     // The order in which the parts are copied.
     val parts = listOfNotNull(
         Stage.APK, Stage.OBB.takeIf { options.obb }, Stage.DATA.takeIf { options.data },
-        Stage.EXTERNAL.takeIf { options.externalData },
+        Stage.EXTERNAL.takeIf { options.externalData }, Stage.MEDIA.takeIf { options.media },
     )
     val to = UiText(if (target == Target.PC) R.string.job_to_pc else R.string.job_to_phone)
     Jobs.start(
@@ -193,11 +193,13 @@ fun startBackup(model: MainViewModel, apps: List<AppInfo>, options: BackupOption
             )
         },
         retry = { left -> startBackup(model, left, options, target) },
+        order = { app -> runCatching { engine.estimate(app.packageName, options) }.getOrDefault(Long.MAX_VALUE) },
     ) { app, task ->
         if (target == Target.PC) {
             val request = PcRequest(
                 id = PcLink.newId(), created = 0, type = "app", packageName = app.packageName, label = app.label,
                 data = options.data, obb = options.obb, externalData = options.externalData,
+                media = options.media,
                 batch = batch, index = apps.indexOf(app), size = apps.size,
             )
             Env.pc().send(request, task).notes.map(::pcNoteText)

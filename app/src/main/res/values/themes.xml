@@ -2,7 +2,7 @@
 <resources>
     <color name="ic_launcher_background">#08080A</color>
 
-    <style name="Theme.EasyAndroid" parent="android:Theme.DeviceDefault.DayNight">
+    <style name="Theme.EasyADB" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
     </style>

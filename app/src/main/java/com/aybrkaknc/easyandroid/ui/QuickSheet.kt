@@ -140,6 +140,11 @@ fun QuickSheet(kind: QuickKind, model: MainViewModel, enabled: Boolean, onDismis
 
     fun count(n: Int) = resources.getQuantityString(R.plurals.quick_backup_count, n, n)
 
+    fun records(n: Int) = resources.getQuantityString(R.plurals.record_count, n, n)
+
+    // Only calls and messages have records to count.
+    val current = phoneCount(kind.files().firstOrNull(), stored)
+
     fun can(action: QuickAction): Boolean {
         val found = targets ?: return false
         return when (action) {
@@ -190,13 +195,19 @@ fun QuickSheet(kind: QuickKind, model: MainViewModel, enabled: Boolean, onDismis
                         if (kind == QuickKind.FOLDERS) {
                             QuickRow(stringResource(R.string.fileset_pick), enabled) { choose(QuickEvent.Pick) }
                         } else {
-                            QuickRow(stringResource(R.string.fileset_backup), enabled) { choose(QuickEvent.Backup(kinds[0])) }
+                            QuickRow(stringResource(R.string.fileset_backup), enabled, summary = current?.let(::records)) {
+                                choose(QuickEvent.Backup(kinds[0]))
+                            }
                         }
                     }
                     QuickGroup(R.string.quick_group_restore, RESTORE_GROUP, painterResource(R.drawable.ic_restore)) {
                         QuickRow(
                             stringResource(R.string.quick_restore_latest), enabled && newest != null,
-                            summary = if (newest != null && ago != null) "$ago, ${formatSize(newest.set.totalBytes)}" else null,
+                            summary = if (newest != null && ago != null) {
+                                listOfNotNull(ago, newest.set.count?.let(::records), formatSize(newest.set.totalBytes)).joinToString(", ")
+                            } else {
+                                null
+                            },
                         ) { newest?.let { choose(QuickEvent.Restore(it)) } }
                         QuickRow(
                             stringResource(R.string.quick_show_backups), enabled && saved > 0, summary = if (saved > 0) count(saved) else null,

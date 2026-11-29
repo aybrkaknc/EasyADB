@@ -3,14 +3,15 @@ package com.aybrkaknc.easyandroid.core
 import java.time.OffsetDateTime
 
 data class BackupOptions(
-    val obb: Boolean = true,
+    val obb: Boolean = false,
     val data: Boolean = true,
     val externalData: Boolean = false,
+    val media: Boolean = false,
     val compress: Boolean = false,
 )
 
 /** Something that did not work but did not stop the job either. */
-enum class Note { DATA_FAILED, DEVICE_DATA_FAILED, EXTERNAL_DATA_FAILED, OBB_FAILED, PERMISSIONS_PARTIAL, APP_OPS_FAILED }
+enum class Note { DATA_FAILED, DEVICE_DATA_FAILED, EXTERNAL_DATA_FAILED, MEDIA_FAILED, OBB_FAILED, PERMISSIONS_PARTIAL, APP_OPS_FAILED }
 
 class NoteDetail(val note: Note, val detail: String)
 
@@ -42,6 +43,7 @@ class BackupEngine(
         if (options.obb) sources += "${paths.obb}/$packageName"
         if (options.data) sources += listOf("${paths.data}/$packageName/", "${paths.deviceData}/$packageName/")
         if (options.externalData) sources += "${paths.externalData}/$packageName"
+        if (options.media) sources += "${paths.media}/$packageName"
         val out = shell.run(sources.joinToString("; ") { "du -sk ${q(it)} 2>/dev/null" }).out
         return out.lines().sumOf { it.trim().substringBefore('\t').substringBefore(' ').toLongOrNull() ?: 0 } * 1024
     }
@@ -70,7 +72,7 @@ class BackupEngine(
         val exempt = packageName in Parsers.batteryExempt(shell.run("dumpsys deviceidle whitelist").out)
         val id = store.freeId("$batch/${entryName(packageName, label)}")
         val dir = store.dir(id)
-        if (options.data || options.externalData) shell.stopUnlessSystem(packageName)
+        if (options.data || options.externalData || options.media) shell.stopUnlessSystem(packageName)
 
         try {
             shell.run("mkdir -p ${q("$dir/apk")}").orThrow()
@@ -103,8 +105,14 @@ class BackupEngine(
                 val stored = if (options.compress) "$name.tar.zst" else "$name.tar"
                 return try {
                     val sockets = shell.run("find ${q("$parent/$packageName")} -type s 2>/dev/null").out
-                    val step = if (note == Note.EXTERNAL_DATA_FAILED) Stage.EXTERNAL else Stage.DATA
-                    val saved = save(step, tarScript(parent, packageName, sockets), stored, options.compress)
+                    val step = when (note) {
+                        Note.EXTERNAL_DATA_FAILED -> Stage.EXTERNAL
+                        Note.MEDIA_FAILED -> Stage.MEDIA
+                        else -> Stage.DATA
+                    }
+                    // Media holds the user's own files, so no folder of it counts as a cache.
+                    val script = tarScript(parent, packageName, sockets, skipCaches = note != Note.MEDIA_FAILED)
+                    val saved = save(step, script, stored, options.compress)
                     if (saved.size == 0L) throw AppException(ErrorCode.COMMAND_FAILED, stored)
                     stored to saved
                 } catch (e: Exception) {
@@ -127,6 +135,11 @@ class BackupEngine(
             if (options.externalData) {
                 archive(paths.externalData, "data_ext", Note.EXTERNAL_DATA_FAILED)?.let { (stored, saved) ->
                     extras += ExtraFile(ExtraKind.EXTERNAL_DATA, stored, saved.size, saved.sha256)
+                }
+            }
+            if (options.media) {
+                archive(paths.media, "media", Note.MEDIA_FAILED)?.let { (stored, saved) ->
+                    extras += ExtraFile(ExtraKind.MEDIA, stored, saved.size, saved.sha256)
                 }
             }
 
@@ -196,9 +209,9 @@ internal fun Root.stopUnlessSystem(packageName: String) {
  * `tar` script for one data folder. The caches are rebuilt by the app and only add size.
  * [sockets] are full paths, one per line: `tar` fails on them and the app makes them again.
  */
-internal fun tarScript(parent: String, packageName: String, sockets: String): String {
-    val caches = listOf("cache", "code_cache", "lib").map { "$packageName/$it" }
+internal fun tarScript(parent: String, packageName: String, sockets: String, skipCaches: Boolean = true): String {
+    val caches = if (skipCaches) listOf("cache", "code_cache", "lib").map { "$packageName/$it" } else emptyList()
     val found = sockets.lines().filter { it.startsWith("$parent/") }.map { Sh.quote(it.removePrefix("$parent/")) }
-    val excludes = (caches + found).joinToString(" ") { "--exclude $it" }
-    return "tar -cf - -C ${Sh.quote(parent)} $excludes $packageName"
+    val excludes = (caches + found).joinToString("") { "--exclude $it " }
+    return "tar -cf - -C ${Sh.quote(parent)} $excludes$packageName"
 }

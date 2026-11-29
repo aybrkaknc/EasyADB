@@ -41,6 +41,8 @@ data class FileSet(
     val createdAt: String,
     val device: DeviceSnapshot,
     val items: List<FileSetItem>,
+    /** How many messages or calls a backup of those holds. Older backups do not say. */
+    val count: Int? = null,
 ) {
     val totalBytes get() = items.sumOf { it.size }
 
@@ -120,6 +122,7 @@ class FileSetEngine(
     private val shell: Root,
     private val store: BackupStore,
     private val appVersion: String,
+    private val records: Records? = null,
 ) {
     private fun q(text: String) = Sh.quote(text)
 
@@ -183,6 +186,8 @@ class FileSetEngine(
         val dir = store.dir(id)
         try {
             shell.run("mkdir -p ${q(dir)}").orThrow()
+            // Counted right before the files are read. A backup without a count is still a backup.
+            val count = runCatching { PhoneCounts.of(shell, kind) }.getOrNull()
             val transfer = Transfer(shell, task)
             var done = 0L
             val items = groups.mapIndexed { index, (parent, names) ->
@@ -197,7 +202,7 @@ class FileSetEngine(
             }
             task.check()
             // Written last, so that a folder without it is recognised as incomplete.
-            val set = FileSet(FileSet.FORMAT, 1, kind, appVersion, timestamp(now), device, items)
+            val set = FileSet(FileSet.FORMAT, 1, kind, appVersion, timestamp(now), device, items, count)
             store.writeText("$dir/$FILES_MANIFEST", set.encode())
             return id
         } catch (e: Exception) {
@@ -206,8 +211,11 @@ class FileSetEngine(
         }
     }
 
-    /** Everything is verified before anything on the device changes. */
-    fun restore(id: String, task: Task) {
+    /**
+     * Everything is verified before anything on the device changes. Messages and calls are added
+     * to what the phone has and the answer says how many; the other kinds replace files.
+     */
+    fun restore(id: String, task: Task): Merged? {
         val set = store.readFileSet(id)
         val dir = store.dir(id)
         val transfer = Transfer(shell, task)
@@ -224,6 +232,11 @@ class FileSetEngine(
         }
 
         task.progress(Stage.FILES)
+        when (set.kind) {
+            FileSetKind.CALLS -> return merge(RecordTable.CALLS, dir, set, transfer, task)
+            FileSetKind.MESSAGES -> return merge(RecordTable.SMS, dir, set, transfer, task)
+            else -> {}
+        }
         val place = FileSets.place(set.kind)
         place?.packageName?.let { shell.run("am force-stop --user 0 $it") }
         try {
@@ -243,6 +256,49 @@ class FileSetEngine(
             }
         } finally {
             place?.packageName?.let { shell.run("am force-stop --user 0 $it") }
+        }
+        return null
+    }
+
+    /**
+     * Unpacks the database into a folder of this app and adds the rows that the phone lacks. The
+     * files of the phone's own database are never touched.
+     */
+    private fun merge(table: RecordTable, dir: String, set: FileSet, transfer: Transfer, task: Task): Merged {
+        val records = records ?: throw AppException(ErrorCode.UNSUPPORTED, set.kind.prefix)
+        val database = FileSets.place(set.kind)!!.names.first()
+        val folder = records.workspace()
+        try {
+            val owner = shell.run("stat -c %u:%g ${q(folder)}").orThrow().trim()
+            if (!owner.matches(Regex("\\d+:\\d+"))) throw AppException(ErrorCode.COMMAND_FAILED, owner)
+            val label = shell.run("ls -dZ ${q(folder)}").orThrow().trim().substringBefore(' ')
+            for (item in set.items) {
+                task.check()
+                transfer.untar("$dir/${item.stored}", false, "-x -C ${q(folder)}")
+            }
+            shell.run("chown -R $owner ${q(folder)} && chcon -R ${q(label)} ${q(folder)}").orThrow()
+            return allowed(table, records.packageName) { RecordMerge.run(records, "$folder/$database", table, task) }
+        } finally {
+            shell.run("rm -rf ${q(folder)}")
+        }
+    }
+
+    /**
+     * Gives this app what it needs to read and write [table]. Writing messages is taken back
+     * afterwards. The runtime permissions stay: taking them back would end the app.
+     */
+    private fun <T> allowed(table: RecordTable, packageName: String, block: () -> T): T {
+        for (name in table.permissions) {
+            shell.run("pm grant --user 0 $packageName android.permission.$name")
+        }
+        if (table != RecordTable.SMS) return block()
+        val before = shell.run("cmd appops get --user 0 $packageName WRITE_SMS").out
+        val mode = Regex("WRITE_SMS: (\\w+)").find(before)?.groupValues?.get(1) ?: "default"
+        shell.run("cmd appops set --user 0 $packageName WRITE_SMS allow").orThrow()
+        try {
+            return block()
+        } finally {
+            shell.run("cmd appops set --user 0 $packageName WRITE_SMS $mode")
         }
     }
 

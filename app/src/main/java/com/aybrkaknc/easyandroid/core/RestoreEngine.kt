@@ -4,6 +4,8 @@ data class RestoreOptions(
     val app: Boolean = true,
     val obb: Boolean = true,
     val data: Boolean = true,
+    val externalData: Boolean = true,
+    val media: Boolean = true,
     val permissions: Boolean = true,
 )
 
@@ -26,7 +28,7 @@ class RestoreEngine(
         val apks = manifest.files.filter { it.kind == FileKind.APK && options.app }
         val obbs = manifest.files.filter { it.kind == FileKind.OBB && options.obb }
         val data = manifest.files.firstOrNull { it.kind == FileKind.DATA && options.data }
-        val extras = manifest.extras.filter { options.data }
+        val extras = manifest.extras.filter { options.wants(it.kind) }
         if (options.app && apks.isEmpty()) throw AppException(ErrorCode.BACKUP_INVALID, id)
 
         val checks = (apks + obbs + listOfNotNull(data)).map { Triple(it.stored, it.size, it.sha256) } +
@@ -67,7 +69,7 @@ class RestoreEngine(
             task.progress(Stage.OBB)
             attempt(Note.OBB_FAILED) { restoreObb(obbs, dir, packageName, sdk) }
         }
-        if (archives.isNotEmpty()) task.progress(Stage.DATA)
+        if (data != null || extras.any { it.kind == ExtraKind.DEVICE_DATA }) task.progress(Stage.DATA)
         data?.let {
             attempt(Note.DATA_FAILED) { restoreInternal(transfer, "$dir/${it.stored}", paths.data, packageName) }
         }
@@ -76,8 +78,14 @@ class RestoreEngine(
             when (extra.kind) {
                 ExtraKind.DEVICE_DATA ->
                     attempt(Note.DEVICE_DATA_FAILED) { restoreInternal(transfer, archive, paths.deviceData, packageName) }
-                ExtraKind.EXTERNAL_DATA ->
+                ExtraKind.EXTERNAL_DATA -> {
+                    task.progress(Stage.EXTERNAL)
                     attempt(Note.EXTERNAL_DATA_FAILED) { restoreExternal(transfer, archive, packageName, sdk) }
+                }
+                ExtraKind.MEDIA -> {
+                    task.progress(Stage.MEDIA)
+                    attempt(Note.MEDIA_FAILED) { restoreMedia(transfer, archive, packageName, sdk) }
+                }
             }
         }
 
@@ -160,6 +168,28 @@ class RestoreEngine(
         ownExternal(target, packageName, "ext_data_rw", sdk)
     }
 
+    /**
+     * Unpacks over what is there and removes nothing: files in this folder are the user's own,
+     * and newer ones than the backup must survive. The folder keeps the owner it had.
+     */
+    private fun restoreMedia(transfer: Transfer, archive: String, packageName: String, sdk: Int) {
+        val target = "${paths.media}/$packageName"
+        val stat = shell.run("stat -c %u:%g ${q(target)} 2>/dev/null").out.trim()
+        val label = shell.run("ls -dZ ${q(target)} 2>/dev/null").out.trim().substringBefore(' ')
+        val owner = if (stat.matches(Regex("\\d+:\\d+"))) stat else newMediaOwner(packageName, sdk)
+        shell.run("mkdir -p ${q(paths.media)}").orThrow()
+        transfer.untar(archive, archive.endsWith(".zst"), "-x -C ${q(paths.media)}")
+        shell.run("chown -hR $owner ${q(target)}").orThrow()
+        if (label.startsWith("u:object_r:")) shell.run("chcon -hR ${q(label)} ${q(target)}").orThrow()
+        else shell.run("restorecon -RF ${q(target)}").orThrow()
+    }
+
+    /** Since Android 11 the files are media_rw's with the app's media group, which follows its uid. */
+    private fun newMediaOwner(packageName: String, sdk: Int): String {
+        val uid = appUid(packageName).toInt()
+        return if (sdk >= 30 && uid in 10000..19999) "$MEDIA_RW:${uid + 20000}" else "$MEDIA_RW:$MEDIA_RW"
+    }
+
     private fun restoreObb(files: List<BackupFile>, dir: String, packageName: String, sdk: Int) {
         val target = "${paths.obb}/$packageName"
         shell.run("mkdir -p ${q(target)}").orThrow()
@@ -168,4 +198,15 @@ class RestoreEngine(
         }
         ownExternal(target, packageName, "ext_obb_rw", sdk)
     }
+
+    private companion object {
+        /** The uid and gid of `media_rw` on every Android. */
+        const val MEDIA_RW = 1023
+    }
+}
+
+private fun RestoreOptions.wants(kind: ExtraKind) = when (kind) {
+    ExtraKind.DEVICE_DATA -> data
+    ExtraKind.EXTERNAL_DATA -> externalData
+    ExtraKind.MEDIA -> media
 }

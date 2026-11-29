@@ -99,6 +99,8 @@ object Jobs {
         after: () -> Unit = {},
         info: (T) -> ItemInfo = { ItemInfo() },
         retry: ((List<T>) -> Unit)? = null,
+        /** Sorts the items before the first one starts; the sort may ask the phone, so it runs in the job. */
+        order: ((T) -> Long)? = null,
         work: (T, Task) -> List<UiText>,
     ) {
         val app = context.applicationContext
@@ -116,14 +118,16 @@ object Jobs {
         flow.value = JobState(title, items.size, info = first, startedAt = startedAt, skippable = first.skippable)
         runCatching { ContextCompat.startForegroundService(app, Intent(app, JobService::class.java)) }
         scope.launch {
+            val ordered = order?.let { key -> items.sortedBy(key) } ?: items
+            if (order != null) flow.update { it?.copy(info = info(ordered.first()), skippable = info(ordered.first()).skippable) }
             val lock = app.getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EasyAndroid:job")
             lock.acquire(6 * 60 * 60 * 1000L)
             try {
-                fun notTried(from: Int) = items.drop(from).map {
+                fun notTried(from: Int) = ordered.drop(from).map {
                     JobResult(name(it), ResultKind.FAILED, listOf(UiText(R.string.not_tried)), notTried = true)
                 }
-                for ((index, item) in items.withIndex()) {
+                for ((index, item) in ordered.withIndex()) {
                     if (cancelled) {
                         flow.update { it?.copy(cancelled = true, results = it.results + notTried(index)) }
                         break
@@ -165,12 +169,12 @@ object Jobs {
                 if (lock.isHeld) lock.release()
                 // The results are in the order of the items, so a place in one is a place in the other.
                 val left = flow.value?.results.orEmpty().withIndex()
-                    .filter { it.value.kind == ResultKind.FAILED || it.value.skipped }.map { items[it.index] }
+                    .filter { it.value.kind == ResultKind.FAILED || it.value.skipped }.map { ordered[it.index] }
                 if (retry != null && left.isNotEmpty()) again = { retry(left) }
                 val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000
                 flow.update {
                     it?.copy(
-                        finished = true, index = it.results.size, info = info(items.first()),
+                        finished = true, index = it.results.size, info = info(ordered.first()),
                         seconds = seconds, retryable = again != null,
                     )
                 }
@@ -253,6 +257,7 @@ private fun noteId(note: Note): Int = when (note) {
     Note.DATA_FAILED -> R.string.note_data_failed
     Note.DEVICE_DATA_FAILED -> R.string.note_device_data_failed
     Note.EXTERNAL_DATA_FAILED -> R.string.note_external_data_failed
+    Note.MEDIA_FAILED -> R.string.note_media_failed
     Note.OBB_FAILED -> R.string.note_obb_failed
     Note.PERMISSIONS_PARTIAL -> R.string.note_permissions_partial
     Note.APP_OPS_FAILED -> R.string.note_app_ops_failed
@@ -292,6 +297,7 @@ fun stageId(stage: Stage): Int = when (stage) {
     Stage.OBB -> R.string.stage_obb
     Stage.DATA -> R.string.stage_data
     Stage.EXTERNAL -> R.string.stage_external
+    Stage.MEDIA -> R.string.stage_media
     Stage.FILES -> R.string.stage_files
     Stage.VERIFY -> R.string.stage_verify
     Stage.INSTALL -> R.string.stage_install

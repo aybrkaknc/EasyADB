@@ -12,8 +12,8 @@
 
 <br />
 <div align="center">
-  <img src="icons/icon.png" alt="EasyAndroid" width="96" height="96">
-  <h3 align="center">EasyAndroid</h3>
+  <img src="icons/android/play_store_512.png" alt="EasyADB" width="96" height="96">
+  <h3 align="center">EasyADB</h3>
 
   <p align="center">
     A root app that backs up, restores and debloats Android phones on the phone itself. The companion of <a href="https://github.com/aybrkaknc/EasyADB">EasyADB</a>.
@@ -52,11 +52,11 @@
 
 ## About The Project
 
-Changing custom ROMs often means downloading every app again and setting everything up from scratch. EasyAndroid saves apps with their data, permissions and settings on the phone and brings them back after a flash.
+Changing custom ROMs often means downloading every app again and setting everything up from scratch. EasyADB saves apps with their data, permissions and settings on the phone and brings them back after a flash.
 
 ### Features
 
-* **Backup and restore:** APKs and split APKs, app data, device protected data, OBB and, optionally, `Android/data`. Select many apps at once. Every file has a SHA-256 checksum and is verified before anything on the phone changes.
+* **Backup and restore:** APKs and split APKs, app data, device protected data and, as separate optional parts, Ext. Data (`Android/data`), Expansion (OBB) and Media (`Android/media`). Select many apps at once. Every file has a SHA-256 checksum and is verified before anything on the phone changes.
 * **Permissions:** Runtime permissions, special access and battery exemptions come back with the app.
 * **Works with EasyADB:** Backups use EasyADB's format in both directions, zstd ones too. Export and import single `.easybckp` files.
 * **Straight to a PC:** Choose PC instead of this phone in any backup sheet. EasyADB on the PC receives apps and folders as they are read, and copies messages, call logs, wallpapers and system settings once they are made. It can also ask this phone for them.
@@ -110,7 +110,7 @@ See [How to use](docs/HOW_TO_USE.md) for every screen. In short:
 3. **Debloat:** save the removed apps as a profile.
 4. Copy `EasyAndroid/Backups` from the internal storage to a PC if the storage will be formatted.
 
-After flashing, copy the folder back, install EasyAndroid and restore from the same tabs.
+After flashing, copy the folder back, install EasyADB and restore from the same tabs.
 
 Things to know:
 
@@ -165,7 +165,7 @@ Contributions are welcome. Open an issue first for larger changes, then send a p
 
 Distributed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for more information.
 
-EasyAndroid bundles package data from [Universal Android Debloater Next Generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation), GPL-3.0.
+EasyADB bundles package data from [Universal Android Debloater Next Generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation), GPL-3.0.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

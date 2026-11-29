@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">EasyAndroid</string>
+    <string name="app_name" translatable="false">EasyADB</string>
 
     <string name="tab_home">Home</string>
     <string name="tab_backups">Restore</string>
@@ -68,19 +68,19 @@
     <string name="advanced_reports">Recent job reports</string>
     <string name="advanced_reports_text">Results of the last jobs</string>
     <string name="advanced_restart">Restart app</string>
-    <string name="advanced_restart_text">Reload EasyAndroid</string>
+    <string name="advanced_restart_text">Reload EasyADB</string>
     <string name="notif_app">App notifications</string>
     <string name="notif_app_text">Notification channels</string>
     <string name="help_center">Help center</string>
-    <string name="help_center_text">How to use EasyAndroid</string>
+    <string name="help_center_text">How to use EasyADB</string>
     <string name="help_contact">Contact</string>
     <string name="help_contact_text">Questions and issues on GitHub</string>
     <string name="help_rate">Rate</string>
     <string name="help_rate_text">Star the repository</string>
-    <string name="help_share">Share EasyAndroid</string>
+    <string name="help_share">Share EasyADB</string>
     <string name="help_share_text">Send the link to a friend</string>
     <string name="about_text_short">Version, license, credits</string>
-    <string name="share_text">EasyAndroid: backup, restore and debloat for rooted Android phones. %1$s</string>
+    <string name="share_text">EasyADB: backup, restore and debloat for rooted Android phones. %1$s</string>
     <string name="no_browser">No app found to open the link</string>
     <string name="reports_empty">No jobs yet.</string>
     <string name="reports_share_log">Share log</string>
@@ -93,7 +93,7 @@
     <string name="app_no_backup">No backup on device</string>
     <string name="app_last_backup">Last backup: %1$s</string>
     <string name="sheet_parts">User app parts</string>
-    <string name="part_apk">APK</string>
+    <string name="part_apk">APKs</string>
     <string name="sheet_backup">BACKUP</string>
     <string name="sheet_apply">APPLY OPTIONS</string>
     <string name="sheet_reset">RESET FILTERS</string>
@@ -137,7 +137,7 @@
     <string name="system_apps">System</string>
 
     <string name="no_root_title">Root access needed</string>
-    <string name="no_root_text">EasyAndroid backs up and restores apps as root. Allow it in Magisk, KernelSU or your root manager, then try again.</string>
+    <string name="no_root_text">EasyADB backs up and restores apps as root. Allow it in Magisk, KernelSU or your root manager, then try again.</string>
 
     <string name="back_up_count">Back up (%1$d)</string>
     <string name="restore">Restore</string>
@@ -147,13 +147,14 @@
     <string name="no_backups">No backups yet.</string>
     <string name="incomplete">Incomplete backup</string>
 
-    <string name="part_app">APK</string>
+    <string name="part_app">APKs</string>
     <string name="part_data">Data</string>
     <string name="part_data_hint">Accounts, settings and files inside the app. Caches are left out.</string>
-    <string name="part_obb">OBB</string>
-    <string name="part_external">External data</string>
+    <string name="part_obb">Expansion</string>
+    <string name="part_external">Ext. Data</string>
     <string name="part_external_hint">Android/data folder. Can be very large.</string>
-    <string name="part_all_data">Data and External data</string>
+    <string name="part_media">Media</string>
+    <string name="part_media_restore_hint">Adds to the files on the phone and removes none. Files with the same name are replaced.</string>
     <string name="part_permissions">Permissions</string>
     <string name="part_permissions_hint">Runtime permissions, special access and battery exemption.</string>
     <string name="keystore_hint">Apps that tie their data to this phone (banking, authenticators) may ask you to sign in again.</string>
@@ -253,7 +254,7 @@
 
     <string name="stage_prepare">Preparing</string>
     <string name="stage_apk">Copying APK</string>
-    <string name="stage_obb">Copying OBB</string>
+    <string name="stage_obb">Copying expansion files</string>
     <string name="stage_data">Copying data</string>
     <string name="stage_files">Files</string>
     <string name="kind_media">Media</string>
@@ -280,7 +281,14 @@
     <string name="fileset_restore_replace">The current %1$s on the phone are replaced by this backup.</string>
     <string name="fileset_restore_files">Files with the same names on the phone are replaced.</string>
     <string name="fileset_hint_wallpaper">A restart may be needed before the wallpaper shows.</string>
-    <string name="fileset_hint_database">Works best on the same Android version and ROM.</string>
+    <plurals name="record_count">
+        <item quantity="one">%d record</item>
+        <item quantity="other">%d records</item>
+    </plurals>
+    <string name="fileset_restore_merge">Adds what is in this backup and missing on the phone. Removes nothing.</string>
+    <string name="fileset_hint_mms">Picture messages (MMS) are not added.</string>
+    <string name="merge_result_calls">%1$s added, %2$s already on the phone</string>
+    <string name="merge_result_messages">%1$s added, %2$s already on the phone, %3$s MMS left out</string>
     <string name="fileset_folders_count">%1$d folders</string>
     <string name="stage_verify">Verifying</string>
     <string name="stage_install">Installing</string>
@@ -291,7 +299,8 @@
     <string name="note_data_failed">Data failed: %1$s</string>
     <string name="note_device_data_failed">Device protected data failed: %1$s</string>
     <string name="note_external_data_failed">External data failed: %1$s</string>
-    <string name="note_obb_failed">OBB failed: %1$s</string>
+    <string name="note_media_failed">Media failed: %1$s</string>
+    <string name="note_obb_failed">Expansion files failed: %1$s</string>
     <string name="note_permissions_partial">Permissions restored: %1$s</string>
     <string name="note_app_ops_failed">Special access not restored: %1$s</string>
 
@@ -352,7 +361,7 @@
     <string name="pc_ask_title">%1$s wants to start a backup on this phone</string>
     <string name="pc_ask_text">Will be backed up here and copied to the PC: %1$s</string>
     <string name="pc_ask_unknown">A PC</string>
-    <string name="pc_ask_hint">This only covers what EasyAndroid does. A PC with root access through adb can also read the phone by itself.</string>
+    <string name="pc_ask_hint">This only covers what EasyADB does. A PC with root access through adb can also read the phone by itself.</string>
     <string name="pc_ask_left">Closes by itself in %1$d:%2$02d</string>
     <string name="pc_ask_accept">Accept</string>
     <string name="pc_ask_reject">Reject</string>
@@ -364,6 +373,7 @@
     <string name="pcs_forget">Forget</string>
     <string name="pcs_hint">A trusted PC can start backups of messages, call logs, wallpapers and system settings here without asking.</string>
     <string name="stage_external">Copying external data</string>
+    <string name="stage_media">Copying media</string>
     <string name="cancel_backup_title">Cancel the backup?</string>
     <string name="cancel_restore_title">Cancel the restore?</string>
     <string name="cancel_confirm_text">It keeps running until you confirm.</string>

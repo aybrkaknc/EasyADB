@@ -1,6 +1,7 @@
 package com.aybrkaknc.easyandroid
 
 import android.app.Application
+import com.aybrkaknc.easyandroid.core.AndroidRecords
 import com.aybrkaknc.easyandroid.core.BackupEngine
 import com.aybrkaknc.easyandroid.core.BackupStore
 import com.aybrkaknc.easyandroid.core.Debloat
@@ -34,7 +35,7 @@ object Env {
     fun backups() = BackupEngine(SuRoot, store(), BuildConfig.VERSION_NAME)
     fun restores() = RestoreEngine(SuRoot, store())
     fun system() = SystemBackup(SuRoot, store())
-    fun files() = FileSetEngine(SuRoot, store(), BuildConfig.VERSION_NAME)
+    fun files() = FileSetEngine(SuRoot, store(), BuildConfig.VERSION_NAME, AndroidRecords(app))
     fun pc() = PcLink(SuRoot)
     fun debloat() = Debloat(SuRoot, database, app.packageName)
 }

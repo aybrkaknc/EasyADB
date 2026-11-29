@@ -40,6 +40,7 @@ data class BackupFile(
 enum class ExtraKind {
     @SerialName("device_data") DEVICE_DATA,
     @SerialName("external_data") EXTERNAL_DATA,
+    @SerialName("media") MEDIA,
 }
 
 @Serializable
@@ -78,6 +79,8 @@ data class Manifest(
     val totalBytes get() = files.sumOf { it.size } + extras.sumOf { it.size }
 
     fun has(kind: FileKind) = files.any { it.kind == kind }
+
+    fun has(kind: ExtraKind) = extras.any { it.kind == kind }
 
     fun encode(): String = JSON.encodeToString(serializer(), this)
 

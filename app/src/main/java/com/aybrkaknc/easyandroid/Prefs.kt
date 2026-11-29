@@ -23,9 +23,10 @@ class Prefs(context: Context) {
         backupRoot = prefs.getString("backupRoot", null) ?: DEFAULT_ROOT,
         theme = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM,
         backup = BackupOptions(
-            obb = prefs.getBoolean("backupObb", true),
+            obb = prefs.getBoolean("backupObb", false),
             data = prefs.getBoolean("backupData", true),
             externalData = prefs.getBoolean("backupExternal", false),
+            media = prefs.getBoolean("backupMedia", false),
             compress = prefs.getBoolean("backupCompress", false),
         ),
         trustedPcs = prefs.getStringSet("trustedPcs", null).orEmpty()
@@ -54,6 +55,7 @@ class Prefs(context: Context) {
             putBoolean("backupObb", options.obb)
             putBoolean("backupData", options.data)
             putBoolean("backupExternal", options.externalData)
+            putBoolean("backupMedia", options.media)
             putBoolean("backupCompress", options.compress)
         }
         flow.value = load()

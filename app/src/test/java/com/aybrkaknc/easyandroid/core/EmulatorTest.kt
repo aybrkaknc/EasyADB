@@ -100,7 +100,7 @@ private class AdbRoot(private val serial: String) : Root {
  */
 class EmulatorTest {
     private val base = "/data/local/tmp/easyandroid"
-    private val paths = Paths("$base/data", "$base/de", "$base/ext", "$base/obb")
+    private val paths = Paths("$base/data", "$base/de", "$base/ext", "$base/obb", "$base/media")
     private lateinit var root: Root
     private lateinit var packageName: String
     private lateinit var store: BackupStore

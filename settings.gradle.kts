@@ -16,5 +16,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "EasyAndroid"
+rootProject.name = "EasyADB"
 include(":app")

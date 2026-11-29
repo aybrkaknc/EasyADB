@@ -20,6 +20,7 @@ data class PcRequest(
     val data: Boolean = false,
     val obb: Boolean = false,
     val externalData: Boolean = false,
+    val media: Boolean = false,
     val names: List<String> = emptyList(),
     val ids: List<String> = emptyList(),
     val system: List<String> = emptyList(),
@@ -100,7 +101,7 @@ data class PcProgress(
 )
 
 /**
- * The phone's side of the folder it shares with EasyADB. EasyAndroid has no network permission,
+ * The phone's side of the folder it shares with EasyADB. EasyADB has no network permission,
  * so a job for the PC is a file here that EasyADB finds with adb, and its progress is another.
  */
 class PcLink(
@@ -279,12 +280,13 @@ class PcLink(
 
         fun newId(): String = UUID.randomUUID().toString()
 
-        /** The stage that EasyADB names, as the one EasyAndroid shows. */
+        /** The stage that EasyADB names, as the one EasyADB shows. */
         fun stageOf(name: String): Stage = when (name) {
             "apk" -> Stage.APK
             "obb" -> Stage.OBB
             "data" -> Stage.DATA
             "external" -> Stage.EXTERNAL
+            "media" -> Stage.MEDIA
             "files" -> Stage.FILES
             "verify" -> Stage.VERIFY
             else -> Stage.TRANSFER

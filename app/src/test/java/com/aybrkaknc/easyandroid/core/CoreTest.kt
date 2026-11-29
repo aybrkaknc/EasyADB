@@ -42,6 +42,12 @@ class CoreTest {
     }
 
     @Test
+    fun archivesMediaWithoutLeavingFoldersOut() {
+        assertEquals("tar -cf - -C /m com.a", tarScript("/m", "com.a", "", skipCaches = false))
+        assertEquals(ExtraKind.MEDIA, JSON.decodeFromString(ExtraKind.serializer(), "\"media\""))
+    }
+
+    @Test
     fun stopsOnlyAppsOutsideTheSystem() {
         val system = FakeRoot("pm list packages -s" to RootResult(0, "package:com.a" + 10.toChar()))
         system.stopUnlessSystem("com.a")

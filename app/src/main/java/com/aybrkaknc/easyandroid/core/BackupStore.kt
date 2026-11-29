@@ -6,6 +6,7 @@ class Paths(
     val deviceData: String = "/data/user_de/0",
     val externalData: String = "/data/media/0/Android/data",
     val obb: String = "/data/media/0/Android/obb",
+    val media: String = "/data/media/0/Android/media",
 )
 
 class StoredBackup(val id: String, val manifest: Manifest)

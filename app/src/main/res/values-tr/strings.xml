@@ -66,19 +66,19 @@
     <string name="advanced_reports">Son işlem raporları</string>
     <string name="advanced_reports_text">Son işlemlerin sonuçları</string>
     <string name="advanced_restart">Uygulamayı yeniden başlat</string>
-    <string name="advanced_restart_text">EasyAndroid\'i yeniden yükle</string>
+    <string name="advanced_restart_text">EasyADB\'yi yeniden yükle</string>
     <string name="notif_app">Uygulama bildirimleri</string>
     <string name="notif_app_text">Bildirim kanalları</string>
     <string name="help_center">Yardım merkezi</string>
-    <string name="help_center_text">EasyAndroid nasıl kullanılır</string>
+    <string name="help_center_text">EasyADB nasıl kullanılır</string>
     <string name="help_contact">İletişim</string>
     <string name="help_contact_text">GitHub\'da sorular ve sorunlar</string>
     <string name="help_rate">Puan ver</string>
     <string name="help_rate_text">Depoyu yıldızla</string>
-    <string name="help_share">EasyAndroid\'i paylaş</string>
+    <string name="help_share">EasyADB\'yi paylaş</string>
     <string name="help_share_text">Bağlantıyı bir arkadaşa gönder</string>
     <string name="about_text_short">Sürüm, lisans, teşekkürler</string>
-    <string name="share_text">EasyAndroid: root\'lu Android telefonlar için yedekleme, geri yükleme ve debloat. %1$s</string>
+    <string name="share_text">EasyADB: root\'lu Android telefonlar için yedekleme, geri yükleme ve debloat. %1$s</string>
     <string name="no_browser">Bağlantıyı açacak uygulama bulunamadı</string>
     <string name="reports_empty">Henüz işlem yok.</string>
     <string name="reports_share_log">Günlüğü paylaş</string>
@@ -133,7 +133,7 @@
     <string name="system_apps">Sistem</string>
 
     <string name="no_root_title">Root erişimi gerekli</string>
-    <string name="no_root_text">EasyAndroid uygulamaları root ile yedekler ve geri yükler. Magisk, KernelSU veya kullandığınız root yöneticisinden izin verin, sonra yeniden deneyin.</string>
+    <string name="no_root_text">EasyADB uygulamaları root ile yedekler ve geri yükler. Magisk, KernelSU veya kullandığınız root yöneticisinden izin verin, sonra yeniden deneyin.</string>
 
     <string name="back_up_count">Yedekle (%1$d)</string>
     <string name="restore">Geri yükle</string>
@@ -146,10 +146,11 @@
     <string name="part_app">APK</string>
     <string name="part_data">Veri</string>
     <string name="part_data_hint">Uygulama içindeki hesaplar, ayarlar ve dosyalar. Önbellek alınmaz.</string>
-    <string name="part_obb">OBB</string>
+    <string name="part_obb">Genişletme (OBB)</string>
     <string name="part_external">Harici veri</string>
     <string name="part_external_hint">Android/data klasörü. Çok büyük olabilir.</string>
-    <string name="part_all_data">Veri ve Harici veri</string>
+    <string name="part_media">Medya</string>
+    <string name="part_media_restore_hint">Telefondaki dosyalara ekler, hiçbirini silmez. Aynı adlı dosyalar değiştirilir.</string>
     <string name="part_permissions">İzinler</string>
     <string name="part_permissions_hint">Çalışma zamanı izinleri, özel erişim ve pil istisnası.</string>
     <string name="keystore_hint">Verisini bu telefona bağlayan uygulamalar (bankacılık, doğrulayıcılar) yeniden giriş isteyebilir.</string>
@@ -249,7 +250,7 @@
 
     <string name="stage_prepare">Hazırlanıyor</string>
     <string name="stage_apk">APK kopyalanıyor</string>
-    <string name="stage_obb">OBB kopyalanıyor</string>
+    <string name="stage_obb">Genişletme dosyaları kopyalanıyor</string>
     <string name="stage_data">Veri kopyalanıyor</string>
     <string name="stage_files">Dosyalar</string>
     <string name="kind_media">Medya</string>
@@ -276,7 +277,14 @@
     <string name="fileset_restore_replace">Telefondaki mevcut %1$s bu yedekle değiştirilir.</string>
     <string name="fileset_restore_files">Telefondaki aynı adlı dosyalar değiştirilir.</string>
     <string name="fileset_hint_wallpaper">Duvar kâğıdının görünmesi için yeniden başlatma gerekebilir.</string>
-    <string name="fileset_hint_database">Aynı Android sürümünde ve ROM\'da en iyi çalışır.</string>
+    <plurals name="record_count">
+        <item quantity="one">%d kayıt</item>
+        <item quantity="other">%d kayıt</item>
+    </plurals>
+    <string name="fileset_restore_merge">Bu yedekte olup telefonda olmayanları ekler. Hiçbir şeyi silmez.</string>
+    <string name="fileset_hint_mms">Resimli mesajlar (MMS) eklenmez.</string>
+    <string name="merge_result_calls">%1$s eklendi, %2$s telefonda zaten vardı</string>
+    <string name="merge_result_messages">%1$s eklendi, %2$s telefonda zaten vardı, %3$s MMS atlandı</string>
     <string name="fileset_folders_count">%1$d klasör</string>
     <string name="stage_verify">Doğrulanıyor</string>
     <string name="stage_install">Kuruluyor</string>
@@ -287,7 +295,8 @@
     <string name="note_data_failed">Veri işlenemedi: %1$s</string>
     <string name="note_device_data_failed">Cihaz korumalı veri işlenemedi: %1$s</string>
     <string name="note_external_data_failed">Harici veri işlenemedi: %1$s</string>
-    <string name="note_obb_failed">OBB işlenemedi: %1$s</string>
+    <string name="note_media_failed">Medya işlenemedi: %1$s</string>
+    <string name="note_obb_failed">Genişletme dosyaları işlenemedi: %1$s</string>
     <string name="note_permissions_partial">Geri verilen izinler: %1$s</string>
     <string name="note_app_ops_failed">Geri verilemeyen özel erişim: %1$s</string>
 
@@ -348,7 +357,7 @@
     <string name="pc_ask_title">%1$s bu telefonda yedek başlatmak istiyor</string>
     <string name="pc_ask_text">Burada yedeklenip PC\'ye kopyalanacak: %1$s</string>
     <string name="pc_ask_unknown">Bir PC</string>
-    <string name="pc_ask_hint">Bu onay yalnızca EasyAndroid\'in yaptıklarını kapsar. adb üzerinden root erişimi olan bir PC telefonu kendisi de okuyabilir.</string>
+    <string name="pc_ask_hint">Bu onay yalnızca EasyADB\'nin yaptıklarını kapsar. adb üzerinden root erişimi olan bir PC telefonu kendisi de okuyabilir.</string>
     <string name="pc_ask_left">%1$d:%2$02d sonra kendiliğinden kapanır</string>
     <string name="pc_ask_accept">Kabul et</string>
     <string name="pc_ask_reject">Reddet</string>
@@ -360,6 +369,7 @@
     <string name="pcs_forget">Unut</string>
     <string name="pcs_hint">Güvenilen bilgisayar burada mesaj, arama kaydı, duvar kağıdı ve sistem ayarı yedeğini sormadan başlatabilir.</string>
     <string name="stage_external">Harici veri kopyalanıyor</string>
+    <string name="stage_media">Medya kopyalanıyor</string>
     <string name="cancel_backup_title">Yedek iptal edilsin mi?</string>
     <string name="cancel_restore_title">Geri yükleme iptal edilsin mi?</string>
     <string name="cancel_confirm_text">Onaylayana kadar sürer.</string>
