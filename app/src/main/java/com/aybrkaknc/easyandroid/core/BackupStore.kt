@@ -42,7 +42,7 @@ class BackupStore(private val shell: Root, root: String) {
     fun list(): StoredBackups {
         val script = """
             cd ${Sh.quote(root)} 2>/dev/null || exit 0
-            for f in * */*; do
+            for f in * */* */apps/* */system*/system.json; do
               case "${'$'}f" in
                 system_*.json|*/system.json) [ -f "${'$'}f" ] && echo "$MARK S ${'$'}f";;
                 *) if [ -f "${'$'}f/$FILES_MANIFEST" ]; then echo "$MARK F ${'$'}f"; cat "${'$'}f/$FILES_MANIFEST"; echo
@@ -63,6 +63,8 @@ class BackupStore(private val shell: Root, root: String) {
                 continue
             }
             if (block.startsWith("F ")) {
+                // Folder backups are gone: old ones stay on the phone and are not shown.
+                if (FOLDER_SET.containsMatchIn(block)) continue
                 val set = runCatching { FileSet.parse(block.substringAfter('\n', "")) }.getOrNull()
                 if (set != null) fileSets += StoredFileSet(name, set) else if (looksLikeBackup(name)) broken += name
                 continue
@@ -103,8 +105,11 @@ class BackupStore(private val shell: Root, root: String) {
     /** Deletes one backup folder or snapshot file. Callers must have asked the user first. */
     fun delete(id: String) {
         shell.run("rm -rf ${Sh.quote(dir(id))}").orThrow()
-        // The folder of the operation goes with its last backup; rmdir keeps one that is not empty.
-        if ('/' in id) shell.run("rmdir ${Sh.quote(dir(id.substringBefore('/')))} 2>/dev/null")
+        // The folders above go with their last backup; rmdir keeps one that is not empty.
+        var parent = id.substringBeforeLast('/', "")
+        while (parent.isNotEmpty() && shell.run("rmdir ${Sh.quote(dir(parent))} 2>/dev/null").ok) {
+            parent = parent.substringBeforeLast('/', "")
+        }
     }
 
     /** Free bytes where backups are stored. */
@@ -118,9 +123,17 @@ class BackupStore(private val shell: Root, root: String) {
         private val FOLDER = Regex("_\\d{8}-\\d{6}(-\\d+)?$")
         private val BATCH = Regex("\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d( \\(\\d+\\))?")
 
+        private val SYSTEM_FOLDER = Regex("system( \\(\\d+\\))?")
+        private val FOLDER_SET = Regex("\"kind\"\\s*:\\s*\"(folders|media)\"")
+
         /** A folder without a manifest that a backup left behind, and not any other folder. */
-        private fun looksLikeBackup(id: String) =
-            if ('/' in id) BATCH.matches(id.substringBefore('/')) else FOLDER.containsMatchIn(id)
+        private fun looksLikeBackup(id: String): Boolean {
+            val parts = id.split('/')
+            if (parts.size == 1) return FOLDER.containsMatchIn(id)
+            if (!BATCH.matches(parts[0])) return false
+            // `apps` and `system` only hold other folders.
+            return if (parts.size == 2) parts[1] != "apps" && !SYSTEM_FOLDER.matches(parts[1]) else parts[1] == "apps"
+        }
 
         /** `Filesystem 1K-blocks Used Available Use% Mounted`; counted around the percentage column. */
         fun parseDf(line: String): Long? {

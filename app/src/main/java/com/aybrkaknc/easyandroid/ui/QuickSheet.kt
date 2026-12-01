@@ -49,7 +49,6 @@ enum class QuickKind(@param:StringRes val title: Int) {
     APPS(R.string.chip_apps),
     MESSAGES(R.string.chip_messages),
     CALLS(R.string.chip_calls),
-    FOLDERS(R.string.chip_folders),
     WALLPAPERS(R.string.chip_wallpapers),
     SYSTEM(R.string.tab_system),
 }
@@ -60,7 +59,6 @@ sealed interface QuickEvent {
     data class Show(val segment: BackupsSegment) : QuickEvent
     data class Backup(val kind: FileSetKind) : QuickEvent
     data class Restore(val set: StoredFileSet) : QuickEvent
-    data object Pick : QuickEvent
     data object BackupSystem : QuickEvent
     data object ShowSystem : QuickEvent
     data object EasyAdb : QuickEvent
@@ -77,7 +75,6 @@ private val APP_RESTORES = listOf(QuickAction.RESTORE_ALL, QuickAction.RESTORE_M
 private fun QuickKind.files(): Array<FileSetKind> = when (this) {
     QuickKind.MESSAGES -> arrayOf(FileSetKind.MESSAGES)
     QuickKind.CALLS -> arrayOf(FileSetKind.CALLS)
-    QuickKind.FOLDERS -> arrayOf(FileSetKind.FOLDERS, FileSetKind.MEDIA)
     QuickKind.WALLPAPERS -> arrayOf(FileSetKind.WALLPAPER)
     else -> emptyArray()
 }
@@ -85,7 +82,6 @@ private fun QuickKind.files(): Array<FileSetKind> = when (this) {
 private fun QuickKind.segment(): BackupsSegment = when (this) {
     QuickKind.MESSAGES -> BackupsSegment.MESSAGES
     QuickKind.CALLS -> BackupsSegment.CALLS
-    QuickKind.FOLDERS -> BackupsSegment.FOLDERS
     QuickKind.WALLPAPERS -> BackupsSegment.WALLPAPERS
     else -> BackupsSegment.APPS
 }
@@ -192,12 +188,8 @@ fun QuickSheet(kind: QuickKind, model: MainViewModel, enabled: Boolean, onDismis
                     val saved = list?.fileSets.orEmpty().count { it.set.kind in kinds }
                     val ago = newest?.let { parseTimestamp(it.set.createdAt)?.toInstant() }?.let { formatter.since(it, now) }
                     QuickGroup(R.string.quick_group_backup, BACKUP_GROUP, painterResource(R.drawable.ic_save)) {
-                        if (kind == QuickKind.FOLDERS) {
-                            QuickRow(stringResource(R.string.fileset_pick), enabled) { choose(QuickEvent.Pick) }
-                        } else {
-                            QuickRow(stringResource(R.string.fileset_backup), enabled, summary = current?.let(::records)) {
-                                choose(QuickEvent.Backup(kinds[0]))
-                            }
+                        QuickRow(stringResource(R.string.fileset_backup), enabled, summary = current?.let(::records)) {
+                            choose(QuickEvent.Backup(kinds[0]))
                         }
                     }
                     QuickGroup(R.string.quick_group_restore, RESTORE_GROUP, painterResource(R.drawable.ic_restore)) {

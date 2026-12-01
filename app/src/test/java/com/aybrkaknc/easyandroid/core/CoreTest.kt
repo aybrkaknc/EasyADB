@@ -362,12 +362,17 @@ class CoreTest {
     @Test
     fun listsBackupsGroupedByOperation() {
         val batch = "2026-01-02_03-04-05"
-        val out = "@@EA D $batch\n\n@@EA D $batch/com.a - A\n$easyAdb\n\n@@EA D $batch/com.b - B\n\n" +
-            "@@EA D com.c_20260101-000000/apk\n\n@@EA S $batch/system.json"
+        // The new layout, one backup of the old one, and the folders that only hold others.
+        val out = "@@EA D $batch\n\n@@EA D $batch/apps\n\n@@EA D $batch/system\n\n@@EA D $batch/apps/com.a - A\n$easyAdb\n\n" +
+            "@@EA D $batch/apps/com.b - B\n\n@@EA D $batch/com.d - D\n$easyAdb\n\n" +
+            "@@EA F $batch/folders\n{\"kind\": \"folders\"}\n\n@@EA D com.c_20260101-000000/apk\n\n" +
+            "@@EA S $batch/system/system.json\n\n@@EA S $batch/system.json"
         val list = BackupStore(FakeRoot("cd " to RootResult(0, out)), DEFAULT_ROOT).list()
-        assertEquals("$batch/com.a - A", list.backups.single().id)
-        assertEquals(listOf("$batch/com.b - B"), list.broken)
-        assertEquals(listOf("$batch/system.json"), list.systemSnapshots)
+        assertEquals(setOf("$batch/apps/com.a - A", "$batch/com.d - D"), list.backups.map { it.id }.toSet())
+        assertEquals(listOf("$batch/apps/com.b - B"), list.broken)
+        assertEquals(setOf("$batch/system/system.json", "$batch/system.json"), list.systemSnapshots.toSet())
+        assertEquals("$batch/apps/com.a - A", Sh.checkId("$batch/apps/com.a - A"))
+        failsWith(ErrorCode.INVALID_INPUT) { Sh.checkId("a/b/c/d") }
     }
 
     @Test

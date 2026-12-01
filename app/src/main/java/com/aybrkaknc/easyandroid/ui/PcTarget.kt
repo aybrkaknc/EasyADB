@@ -56,17 +56,12 @@ private fun Note(text: Int) {
     )
 }
 
-/**
- * Phone or PC. The PC can only be chosen while EasyADB is looking at the phone. With [direct] set,
- * folders can go straight to the PC or be backed up on the phone first.
- */
+/** Phone or PC. The PC can only be chosen while EasyADB is looking at the phone. */
 @Composable
 fun TargetChips(
     target: Target,
     onChange: (Target) -> Unit,
     modifier: Modifier = Modifier,
-    direct: Boolean? = null,
-    onDirect: (Boolean) -> Unit = {},
 ) {
     val connected = rememberPcConnected()
     Column(modifier) {
@@ -80,13 +75,6 @@ fun TargetChips(
         }
         if (target == Target.PC) {
             Note(if (connected) R.string.target_pc_hint else R.string.target_pc_missing)
-            if (direct != null) {
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TargetChip(R.string.target_direct, direct, onClick = { onDirect(true) }, modifier = Modifier.weight(1f))
-                    TargetChip(R.string.target_via_phone, !direct, onClick = { onDirect(false) }, modifier = Modifier.weight(1f))
-                }
-                Note(if (direct) R.string.target_direct_hint else R.string.target_via_phone_hint)
-            }
         }
     }
 }

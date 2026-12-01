@@ -29,7 +29,6 @@
     <string name="chip_apps">Apps</string>
     <string name="chip_messages">Messages</string>
     <string name="chip_calls">Call Logs</string>
-    <string name="chip_folders">Folders</string>
     <string name="chip_wallpapers">Wallpapers</string>
 
     <string name="nothing_to_do">Nothing matches this action.</string>
@@ -257,7 +256,6 @@
     <string name="stage_obb">Copying expansion files</string>
     <string name="stage_data">Copying data</string>
     <string name="stage_files">Files</string>
-    <string name="kind_media">Media</string>
     <string name="quick_group_backup">BACK UP</string>
     <string name="quick_group_restore">RESTORE</string>
     <string name="quick_group_connect">CONNECT</string>
@@ -272,14 +270,8 @@
     <string name="fileset_backup_confirm">Back up</string>
     <string name="fileset_empty">No backups of this kind yet.</string>
     <string name="fileset_backup">Back up now</string>
-    <string name="fileset_pick">Choose folders and back up</string>
-    <string name="folder_picker_title">Choose folders</string>
-    <string name="folder_picker_confirm">Select</string>
-    <string name="folder_picker_empty">No folders found in shared storage.</string>
-    <string name="folder_picker_hint">Apps and the backup folder are left out.</string>
     <string name="fileset_restore_title">Restore %1$s?</string>
     <string name="fileset_restore_replace">The current %1$s on the phone are replaced by this backup.</string>
-    <string name="fileset_restore_files">Files with the same names on the phone are replaced.</string>
     <string name="fileset_hint_wallpaper">A restart may be needed before the wallpaper shows.</string>
     <plurals name="record_count">
         <item quantity="one">%d record</item>
@@ -289,7 +281,6 @@
     <string name="fileset_hint_mms">Picture messages (MMS) are not added.</string>
     <string name="merge_result_calls">%1$s added, %2$s already on the phone</string>
     <string name="merge_result_messages">%1$s added, %2$s already on the phone, %3$s MMS left out</string>
-    <string name="fileset_folders_count">%1$d folders</string>
     <string name="stage_verify">Verifying</string>
     <string name="stage_install">Installing</string>
     <string name="stage_permissions">Permissions</string>
@@ -326,10 +317,6 @@
     <string name="target_pc">PC (EasyADB)</string>
     <string name="target_pc_hint">EasyADB asks you on the PC the first time. A PC you trust can then start backups on its own. This works because the phone\'s shell has root.</string>
     <string name="target_pc_missing">Open EasyADB on a PC that is connected to this phone with adb.</string>
-    <string name="target_direct">Straight to the PC</string>
-    <string name="target_via_phone">Phone first</string>
-    <string name="target_direct_hint">Folders are sent as they are read and take no space on the phone.</string>
-    <string name="target_via_phone_hint">The backup is made on the phone first, so it needs as much free space as the folders.</string>
     <string name="pc_delete_title">Remove the copies on the phone?</string>
     <string name="pc_keep">Keep</string>
     <string name="pc_delete_text">The PC has %1$d backups and checked them. Delete the copies on this phone? This cannot be undone.</string>

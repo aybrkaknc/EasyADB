@@ -69,7 +69,7 @@ class Archive(private val shell: Root, private val store: BackupStore, private v
                     val first = path.substringBefore('/')
                     if (top == null) {
                         // An import is an operation of its own.
-                        id = store.freeId("${batchName(OffsetDateTime.now())}/${Sh.checkName(first)}")
+                        id = store.freeId("${batchName(OffsetDateTime.now())}/apps/${Sh.checkName(first)}")
                         top = first
                     } else if (top != first) {
                         throw AppException(ErrorCode.BACKUP_INVALID, path)

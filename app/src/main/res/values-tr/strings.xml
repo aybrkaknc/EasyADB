@@ -27,7 +27,6 @@
     <string name="chip_apps">Uygulamalar</string>
     <string name="chip_messages">Mesajlar</string>
     <string name="chip_calls">Arama Kayıtları</string>
-    <string name="chip_folders">Klasörler</string>
     <string name="chip_wallpapers">Duvar Kâğıtları</string>
 
     <string name="nothing_to_do">Bu işleme uyan bir şey yok.</string>
@@ -253,7 +252,6 @@
     <string name="stage_obb">Genişletme dosyaları kopyalanıyor</string>
     <string name="stage_data">Veri kopyalanıyor</string>
     <string name="stage_files">Dosyalar</string>
-    <string name="kind_media">Medya</string>
     <string name="quick_group_backup">YEDEKLE</string>
     <string name="quick_group_restore">GERİ YÜKLE</string>
     <string name="quick_group_connect">BAĞLAN</string>
@@ -268,14 +266,8 @@
     <string name="fileset_backup_confirm">Yedekle</string>
     <string name="fileset_empty">Bu türde henüz yedek yok.</string>
     <string name="fileset_backup">Şimdi yedekle</string>
-    <string name="fileset_pick">Klasör seç ve yedekle</string>
-    <string name="folder_picker_title">Klasör seçin</string>
-    <string name="folder_picker_confirm">Seç</string>
-    <string name="folder_picker_empty">Paylaşımlı depolamada klasör bulunamadı.</string>
-    <string name="folder_picker_hint">Uygulamalar ve yedek klasörü dışarıda bırakılır.</string>
     <string name="fileset_restore_title">%1$s geri yüklensin mi?</string>
     <string name="fileset_restore_replace">Telefondaki mevcut %1$s bu yedekle değiştirilir.</string>
-    <string name="fileset_restore_files">Telefondaki aynı adlı dosyalar değiştirilir.</string>
     <string name="fileset_hint_wallpaper">Duvar kâğıdının görünmesi için yeniden başlatma gerekebilir.</string>
     <plurals name="record_count">
         <item quantity="one">%d kayıt</item>
@@ -285,7 +277,6 @@
     <string name="fileset_hint_mms">Resimli mesajlar (MMS) eklenmez.</string>
     <string name="merge_result_calls">%1$s eklendi, %2$s telefonda zaten vardı</string>
     <string name="merge_result_messages">%1$s eklendi, %2$s telefonda zaten vardı, %3$s MMS atlandı</string>
-    <string name="fileset_folders_count">%1$d klasör</string>
     <string name="stage_verify">Doğrulanıyor</string>
     <string name="stage_install">Kuruluyor</string>
     <string name="stage_permissions">İzinler</string>
@@ -322,10 +313,6 @@
     <string name="target_pc">PC (EasyADB)</string>
     <string name="target_pc_hint">EasyADB ilk seferde PC\'de size sorar. Güvendiğiniz bir PC sonra yedekleri kendi başlatabilir. Bu, telefonun shell\'ine root verildiği için çalışır.</string>
     <string name="target_pc_missing">Bu telefona adb ile bağlı bir PC\'de EasyADB\'yi açın.</string>
-    <string name="target_direct">Doğrudan PC\'ye</string>
-    <string name="target_via_phone">Önce telefona</string>
-    <string name="target_direct_hint">Klasörler okundukça gönderilir ve telefonda yer kaplamaz.</string>
-    <string name="target_via_phone_hint">Yedek önce telefonda alınır, bu yüzden klasörler kadar boş yer gerekir.</string>
     <string name="pc_delete_title">Telefondaki kopyalar silinsin mi?</string>
     <string name="pc_keep">Kalsın</string>
     <string name="pc_delete_text">PC %1$d yedeği aldı ve doğruladı. Bu telefondaki kopyalar silinsin mi? Bu geri alınamaz.</string>

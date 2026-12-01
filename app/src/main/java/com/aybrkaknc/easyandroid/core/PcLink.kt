@@ -68,7 +68,8 @@ data class PcJob(
     val type: String,
     /** `messages`, `calls`, `wallpaper` for `files`. */
     val kinds: List<String> = emptyList(),
-    val folders: List<String> = emptyList(),
+    /** The folder of the operation on the PC, so that both name it the same. Empty from an older PC. */
+    val batch: String = "",
     /** For `receive`: what the PC is about to send, to which folder, and how big it is. */
     val names: List<String> = emptyList(),
     val target: String = "",

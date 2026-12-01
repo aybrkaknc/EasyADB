@@ -70,7 +70,7 @@ class BackupEngine(
         val dump = shell.run("dumpsys package $packageName").out
         val appOps = Parsers.appOps(shell.run("cmd appops get --user 0 $packageName").out)
         val exempt = packageName in Parsers.batteryExempt(shell.run("dumpsys deviceidle whitelist").out)
-        val id = store.freeId("$batch/${entryName(packageName, label)}")
+        val id = store.freeId("$batch/apps/${entryName(packageName, label)}")
         val dir = store.dir(id)
         if (options.data || options.externalData || options.media) shell.stopUnlessSystem(packageName)
 

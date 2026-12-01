@@ -72,7 +72,6 @@ fun HomeScreen(
     val granted = root == RootState.GRANTED
     var sheet by rememberSaveable { mutableStateOf<QuickKind?>(null) }
     var backing by remember { mutableStateOf<FileSetKind?>(null) }
-    var picking by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf<StoredFileSet?>(null) }
 
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 12.dp, end = 12.dp, bottom = 32.dp)) {
@@ -103,7 +102,6 @@ fun HomeScreen(
                 is QuickEvent.Show -> onSegment(event.segment)
                 is QuickEvent.Backup -> backing = event.kind
                 is QuickEvent.Restore -> restoring = event.set
-                QuickEvent.Pick -> picking = true
                 QuickEvent.BackupSystem -> onSystem()
                 QuickEvent.ShowSystem -> onSystemRestore()
                 QuickEvent.EasyAdb -> onEasyAdb()
@@ -113,13 +111,7 @@ fun HomeScreen(
     backing?.let { kind ->
         FileSetBackupDialog(kind, onDismiss = { backing = null }) { target ->
             backing = null
-            startFileBackup(model, kind, emptyList(), target)
-        }
-    }
-    if (picking) {
-        FolderPickerDialog(emptySet(), onDismiss = { picking = false }) { names, target, direct ->
-            picking = false
-            startFileBackup(model, FileSetKind.FOLDERS, names, target, direct)
+            startFileBackup(model, kind, target)
         }
     }
     restoring?.let { item ->
@@ -212,7 +204,7 @@ private fun BackupList(model: MainViewModel, enabled: Boolean, onOpen: (QuickKin
     val now = remember(stored) { Instant.now() }
     val list = stored
 
-    fun files(vararg kinds: FileSetKind) = list?.fileSets.orEmpty().filter { it.set.kind in kinds }
+    fun files(kind: FileSetKind) = list?.fileSets.orEmpty().filter { it.set.kind == kind }
         .mapNotNull { parseTimestamp(it.set.createdAt)?.toInstant() }
     val entries = listOf(
         BackupEntry(
@@ -222,7 +214,6 @@ private fun BackupList(model: MainViewModel, enabled: Boolean, onOpen: (QuickKin
         ),
         BackupEntry(QuickKind.MESSAGES, painterResource(R.drawable.ic_message), Category.MESSAGES, files(FileSetKind.MESSAGES)),
         BackupEntry(QuickKind.CALLS, rememberVectorPainter(Icons.Default.Call), Category.CALLS, files(FileSetKind.CALLS)),
-        BackupEntry(QuickKind.FOLDERS, painterResource(R.drawable.ic_folder), Category.FOLDERS, files(FileSetKind.FOLDERS, FileSetKind.MEDIA)),
         BackupEntry(QuickKind.WALLPAPERS, painterResource(R.drawable.ic_wallpaper), Category.WALLPAPERS, files(FileSetKind.WALLPAPER)),
         BackupEntry(QuickKind.SYSTEM, rememberVectorPainter(Icons.Default.Build), Category.SYSTEM, list?.systemSnapshots.orEmpty().mapNotNull(::systemBackupTime)),
     )

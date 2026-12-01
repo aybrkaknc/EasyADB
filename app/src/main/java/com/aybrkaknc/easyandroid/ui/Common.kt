@@ -83,7 +83,6 @@ object Category {
     val SYSTEM = Color(0xFFA774F0)
     val MESSAGES = Color(0xFF2EAD6B)
     val CALLS = Color(0xFFFF6B60)
-    val FOLDERS = Color(0xFFE0409E)
     val WALLPAPERS = Color(0xFFFF9F55)
 }
 

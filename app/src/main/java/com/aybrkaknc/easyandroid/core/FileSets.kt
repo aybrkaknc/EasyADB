@@ -9,17 +9,12 @@ const val FILES_MANIFEST = "files.json"
 
 @Serializable
 enum class FileSetKind {
-    @SerialName("media") MEDIA,
-    @SerialName("folders") FOLDERS,
     @SerialName("wallpaper") WALLPAPER,
     @SerialName("calls") CALLS,
     @SerialName("messages") MESSAGES;
 
     /** Start of the backup folder name. */
     val prefix get() = name.lowercase()
-
-    /** Wallpapers, call logs and messages live in fixed places; media and folders are chosen. */
-    val fixed get() = this == WALLPAPER || this == CALLS || this == MESSAGES
 }
 
 /** One archive: the [names] inside [parent] on the device. */
@@ -73,10 +68,8 @@ data class FileSet(
     }
 }
 
-/** Where the fixed kinds live on the device, and what a file backup may touch. */
+/** Where each kind lives on the device, which is all a file backup may touch. */
 object FileSets {
-    const val STORAGE = "/storage/emulated/0"
-
     /** [packageName] is stopped while the files are replaced. */
     class Place(val parent: String, val names: List<String>, val packageName: String?)
 
@@ -95,29 +88,19 @@ object FileSets {
         "/data/user_de/0/com.android.providers.telephony/databases", database("mmssms.db"), "com.android.providers.telephony",
     )
 
-    /** Folders in the top of shared storage that a file backup never takes: apps and the backups themselves. */
-    private val SKIPPED = setOf("Android", "EasyAndroid")
-
-    fun place(kind: FileSetKind): Place? = when (kind) {
+    fun place(kind: FileSetKind): Place = when (kind) {
         FileSetKind.WALLPAPER -> WALLPAPER
         FileSetKind.CALLS -> CALLS
         FileSetKind.MESSAGES -> MESSAGES
-        else -> null
     }
 
-    fun isChoosable(name: String): Boolean =
-        runCatching { Sh.checkName(name) }.isSuccess && name !in SKIPPED && !name.startsWith(".")
-
     fun allowed(kind: FileSetKind, parent: String, names: List<String>): Boolean {
-        if (names.isEmpty()) return false
-        val place = place(kind) ?: return parent == STORAGE && names.all(::isChoosable)
-        return parent == place.parent && names.all { it in place.names }
+        val place = place(kind)
+        return names.isNotEmpty() && parent == place.parent && names.all { it in place.names }
     }
 }
 
-class Folder(val name: String, val bytes: Long)
-
-/** Backs up and restores files as tar archives: shared storage folders, wallpapers, call logs and messages. */
+/** Backs up and restores files as tar archives: wallpapers, call logs and messages. */
 class FileSetEngine(
     private val shell: Root,
     private val store: BackupStore,
@@ -128,54 +111,24 @@ class FileSetEngine(
 
     private fun exists(path: String) = shell.run("[ -e ${q(path)} ]").ok
 
-    /** The top-level folders of shared storage, with their sizes. Takes a while on a full phone. */
-    fun folders(): List<Folder> {
-        val script = """
-            cd ${q(FileSets.STORAGE)} 2>/dev/null || exit 0
-            for d in */; do
-              d="${'$'}{d%/}"
-              [ -d "${'$'}d" ] || continue
-              printf '%s\t%s\n' "${'$'}(du -sk "${'$'}d" 2>/dev/null | cut -f1)" "${'$'}d"
-            done
-        """.trimIndent()
-        // A backup folder somewhere else in storage must not end up inside its own backup.
-        val own = store.root.removePrefix(FileSets.STORAGE + "/").substringBefore('/')
-        return shell.run(script).out.lines().mapNotNull { line ->
-            val name = line.substringAfter('\t', "")
-            if (name.isEmpty() || !FileSets.isChoosable(name) || name == own) return@mapNotNull null
-            Folder(name, (line.substringBefore('\t').trim().toLongOrNull() ?: 0) * 1024)
-        }.sortedBy { it.name.lowercase() }
-    }
-
-    /** Which of the fixed [kind]'s files exist on this phone. */
+    /** Which of the files of [kind] exist on this phone. */
     fun present(kind: FileSetKind): List<String> {
-        val place = FileSets.place(kind) ?: return emptyList()
+        val place = FileSets.place(kind)
         return place.names.filter { exists("${place.parent}/$it") }
     }
 
-    /** Folders for [FileSetKind.MEDIA] and [FileSetKind.FOLDERS] go in [chosen]; the fixed kinds ignore it. */
     fun backup(
         kind: FileSetKind,
-        chosen: List<String>,
         device: DeviceSnapshot,
         task: Task,
         now: OffsetDateTime = OffsetDateTime.now(),
         batch: String = batchName(now),
     ): String {
         task.progress(Stage.PREPARE)
-        val groups = ArrayList<Pair<String, List<String>>>()
         val place = FileSets.place(kind)
-        if (place != null) {
-            val found = present(kind)
-            if (found.isEmpty()) throw AppException(ErrorCode.NOT_FOUND, place.parent)
-            groups += place.parent to found
-        } else {
-            if (chosen.isEmpty()) throw AppException(ErrorCode.INVALID_INPUT, kind.prefix)
-            for (name in chosen.distinct()) {
-                if (!FileSets.isChoosable(name) || !exists("${FileSets.STORAGE}/$name")) throw AppException(ErrorCode.NOT_FOUND, name)
-                groups += FileSets.STORAGE to listOf(name)
-            }
-        }
+        val found = present(kind)
+        if (found.isEmpty()) throw AppException(ErrorCode.NOT_FOUND, place.parent)
+        val groups = listOf(place.parent to found)
         val paths = groups.flatMap { (parent, names) -> names.map { "$parent/$it" } }
         val sizes = shell.run(paths.joinToString("; ") { "du -sk ${q(it)} 2>/dev/null" }).out
         val total = sizes.lines().sumOf { it.trim().substringBefore('\t').substringBefore(' ').toLongOrNull() ?: 0 } * 1024
@@ -213,7 +166,7 @@ class FileSetEngine(
 
     /**
      * Everything is verified before anything on the device changes. Messages and calls are added
-     * to what the phone has and the answer says how many; the other kinds replace files.
+     * to what the phone has and the answer says how many; wallpapers replace files.
      */
     fun restore(id: String, task: Task): Merged? {
         val set = store.readFileSet(id)
@@ -238,14 +191,10 @@ class FileSetEngine(
             else -> {}
         }
         val place = FileSets.place(set.kind)
-        place?.packageName?.let { shell.run("am force-stop --user 0 $it") }
+        place.packageName?.let { shell.run("am force-stop --user 0 $it") }
         try {
             for (item in set.items) {
                 task.check()
-                if (place == null) {
-                    transfer.untar("$dir/${item.stored}", false, "-x -C ${q(item.parent)}")
-                    continue
-                }
                 val owner = shell.run("stat -c %u:%g ${q(item.parent)}").orThrow().trim()
                 if (!owner.matches(Regex("\\d+:\\d+"))) throw AppException(ErrorCode.COMMAND_FAILED, owner)
                 // Leftovers of the old database (a journal, a write-ahead log) would corrupt the restored one.
@@ -255,7 +204,7 @@ class FileSetEngine(
                 shell.run("chown -h $owner $files && restorecon -F $files").orThrow()
             }
         } finally {
-            place?.packageName?.let { shell.run("am force-stop --user 0 $it") }
+            place.packageName?.let { shell.run("am force-stop --user 0 $it") }
         }
         return null
     }
@@ -266,7 +215,7 @@ class FileSetEngine(
      */
     private fun merge(table: RecordTable, dir: String, set: FileSet, transfer: Transfer, task: Task): Merged {
         val records = records ?: throw AppException(ErrorCode.UNSUPPORTED, set.kind.prefix)
-        val database = FileSets.place(set.kind)!!.names.first()
+        val database = FileSets.place(set.kind).names.first()
         val folder = records.workspace()
         try {
             val owner = shell.run("stat -c %u:%g ${q(folder)}").orThrow().trim()

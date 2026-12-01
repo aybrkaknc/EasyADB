@@ -90,10 +90,10 @@ class SystemBackup(private val shell: Root, private val store: BackupStore) {
             roles = roles,
             wifi = items.filterIsInstance<SystemItem.Wifi>().map { it.network },
         )
-        var name = "$batch/system.json"
+        var name = "$batch/system/system.json"
         var n = 2
-        while (shell.run("[ -e ${Sh.quote(store.dir(name))} ]").ok) name = "$batch (${n++})/system.json"
-        shell.run("mkdir -p ${Sh.quote(store.dir(name.substringBefore('/')))}").orThrow()
+        while (shell.run("[ -e ${Sh.quote(store.dir(name))} ]").ok) name = "$batch/system (${n++})/system.json"
+        shell.run("mkdir -p ${Sh.quote(store.dir(name.substringBeforeLast('/')))}").orThrow()
         store.writeText(store.dir(name), snapshot.encode())
         return name
     }

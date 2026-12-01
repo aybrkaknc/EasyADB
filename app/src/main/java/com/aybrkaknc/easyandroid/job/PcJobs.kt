@@ -30,7 +30,7 @@ import java.time.OffsetDateTime
 object PcJobs {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** What a job of `files` may ask for. Folders are streamed by the PC itself. */
+    /** What a job of `files` may ask for. */
     private val KINDS = mapOf(
         "messages" to FileSetKind.MESSAGES,
         "calls" to FileSetKind.CALLS,
@@ -38,6 +38,9 @@ object PcJobs {
     )
 
     private val lock = Mutex()
+
+    /** [com.aybrkaknc.easyandroid.core.BATCH_PATTERN]; anything else never becomes a folder name. */
+    private val BATCH = Regex("\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d")
 
     /** A PC that says nothing for this long is gone. */
     private const val SILENCE_MS = 20_000L
@@ -205,7 +208,8 @@ object PcJobs {
         if (items.isEmpty()) return refuse(job, "")
         // The ids of the backups made, which the PC copies when this job is done.
         val made = ArrayList<String>()
-        val folder = batchName(OffsetDateTime.now())
+        // Both jobs of one press on the PC go into the folder it names.
+        val folder = job.batch.takeIf(BATCH::matches) ?: batchName(OffsetDateTime.now())
         link.reportJob(PcStatus(job.id, "running", stage = "prepare"))
         Jobs.start(
             context, R.string.job_backup, items, { it.label(context) },
@@ -225,7 +229,7 @@ object PcJobs {
             },
         ) { item, task ->
             when (item) {
-                is Item.Files -> made += "id:" + Env.files().backup(item.kind, emptyList(), Env.backups().snapshot(), task, batch = folder)
+                is Item.Files -> made += "id:" + Env.files().backup(item.kind, Env.backups().snapshot(), task, batch = folder)
                 Item.System -> {
                     task.progress(Stage.SETTINGS)
                     val system = Env.system()
@@ -266,8 +270,6 @@ object PcJobs {
                     FileSetKind.MESSAGES -> R.string.chip_messages
                     FileSetKind.CALLS -> R.string.chip_calls
                     FileSetKind.WALLPAPER -> R.string.chip_wallpapers
-                    FileSetKind.FOLDERS -> R.string.chip_folders
-                    FileSetKind.MEDIA -> R.string.kind_media
                 },
             )
         }

@@ -47,10 +47,13 @@ object Sh {
         return name
     }
 
-    /** A backup id: `<operation>/<name>`, or one name for a backup made before operations had folders. */
+    /**
+     * A backup id: `<operation>/apps/<name>`, `<operation>/<kind>` or
+     * `<operation>/system/system.json`. Older backups have one or two parts.
+     */
     fun checkId(id: String): String {
         val parts = id.split('/')
-        if (parts.size > 2) throw AppException(ErrorCode.INVALID_INPUT, id)
+        if (parts.size > 3) throw AppException(ErrorCode.INVALID_INPUT, id)
         parts.forEach(::checkName)
         return id
     }

@@ -15,7 +15,7 @@ EasyADB, root'lu bir Android telefonda PC olmadan uygulamaları yedekler, geri y
 3. [Uygulamaları yedekle](#uygulamaları-yedekle)
 4. [Uygulamaları geri yükle](#uygulamaları-geri-yükle)
 5. [Sistem yedeği](#sistem-yedeği)
-6. [Klasörler, mesajlar, arama kayıtları ve duvar kâğıtları](#klasörler-mesajlar-arama-kayıtları-ve-duvar-kâğıtları)
+6. [Mesajlar, arama kayıtları ve duvar kâğıtları](#mesajlar-arama-kayıtları-ve-duvar-kâğıtları)
 7. [Debloat](#debloat)
 8. [Kablosuz hata ayıklama ve EasyADB](#kablosuz-hata-ayıklama-ve-easyadb)
 9. [Yedekleri PC'ye taşıma](#yedekleri-pcye-taşıma)
@@ -33,13 +33,13 @@ EasyADB, root'lu bir Android telefonda PC olmadan uygulamaları yedekler, geri y
 ## Ana Sayfa
 
 * **Genel bakış:** boş dahili depolama (ok, yedek klasörü ayarlarını açar), root durumu ve tek satırda Kablosuz Hata Ayıklama. Ayrıntılar için o satıra dokunun.
-* **Hızlı işlemler:** her tür için (Uygulamalar, Mesajlar, Arama Kayıtları, Klasörler, Duvar Kâğıtları, Sistem) bir satır: kaç yedek olduğunu ve sonuncusunun ne kadar önce alındığını gösterir, 30 günden eskiyse turuncu olur. Satıra dokununca o türle yapabileceğiniz her şeyin olduğu bir sayfa açılır: yedekleme, en son yedeği geri yükleme, **Yedekleri göster** (listeyi **Geri Yükle**'de açar) ve **EasyADB ile bağlan**. Bir şey yapmayacak seçenekler soluktur.
+* **Hızlı işlemler:** her tür için (Uygulamalar, Mesajlar, Arama Kayıtları, Duvar Kâğıtları, Sistem) bir satır: kaç yedek olduğunu ve sonuncusunun ne kadar önce alındığını gösterir, 30 günden eskiyse turuncu olur. Satıra dokununca o türle yapabileceğiniz her şeyin olduğu bir sayfa açılır: yedekleme, en son yedeği geri yükleme, **Yedekleri göster** (listeyi **Geri Yükle**'de açar) ve **EasyADB ile bağlan**. Bir şey yapmayacak seçenekler soluktur.
 
 ## Uygulamaları yedekle
 
 * **Uygulamaları yedekle** uygulama listesini hiçbiri seçili olmadan açar. İstediğiniz uygulamaları seçin ya da tümünü seçmek için seçme simgesine dokunun; bu, telefonun vazgeçemeyeceği uygulamalar (Sistem UI, Ayarlar, Shell, EasyADB'nin kendisi ve UAD-NG listesinde güvensiz işaretli paketler) hariç hepsini seçer. Diyalogda Veri, Harici veri (`Android/data`), Genişletme (OBB), Medya (`Android/media`) ve sıkıştırmayı seçersiniz. APK her zaman alınır; yeni kurulumda bunun yanında yalnızca Veri işaretlidir. Diyalog kaç sistem uygulamasının dahil olduğunu söyler. Veri ancak uygulama kapalıyken tutarlıdır, bu yüzden seçili uygulamalar yedeklenirken kapatılır.
 * **Uygulamalar** sayfasındaki **Bekleyen uygulamaları yedekle**, **Güncellenen uygulamaları yedekle** ve **Mevcut yedekleri yenile** uygulamaları sizin yerinize seçer: yedeği olmayanlar, kurulu sürümü yedeğinden yeni olanlar ve zaten yedeği olanlar.
-* Her yedekleme işleminin tarih ve saatini adında taşıyan kendi klasörü vardır; içinde her uygulama için bir klasör bulunur (`com.whatsapp - WhatsApp`). Yeni yedek eskisinin üzerine yazmaz. EasyADB aynı düzeni kullanır.
+* Her yedekleme işleminin tarih ve saatini adında taşıyan kendi klasörü vardır. İçinde her türün kendi klasörü bulunur: `apps` (her uygulama için bir klasör, `com.whatsapp - WhatsApp`), `messages`, `calls`, `wallpaper` ve `system`. Yeni yedek eskisinin üzerine yazmaz. PC'deki EasyADB aynı düzeni kullanır; orada tek yedekte seçilen her şey tek klasöre gider.
 * Her dosya SHA-256 özetiyle saklanır ve manifest en son yazılır, bu yüzden yarım kalan bir yedek "eksik yedek" olarak işaretlenir.
 
 ## Uygulamaları geri yükle
@@ -59,11 +59,10 @@ Ana Sayfa'da **Sistem**'e dokunun ve **Sistem ayarlarını yedekle**'yi seçin.
 * Kayıtlı sistem yedekleri **Geri Yükle** sekmesinde listelenir. **Geri yükle** yalnızca telefondan farklı olanları gösterir. Her ROM'da aynı anlama gelen ayarlar işaretli gelir, diğerleri eski ROM'a özel olabilir ve seçimi size kalır.
 * Kimlik, güvenlik ve durum ayarları (cihaz kimlikleri, kilit ekranı, SIM ayarları gibi) hiç saklanmaz ve geri yüklenmez.
 
-## Klasörler, mesajlar, arama kayıtları ve duvar kâğıtları
+## Mesajlar, arama kayıtları ve duvar kâğıtları
 
 Bunlar dosya kopyası olarak, her seferinde ayrı bir yedek halinde saklanır ve **Geri Yükle** sekmesinde kendi çiplerinin altında listelenir. Ana Sayfa'daki sayfaları aynı işi daha az dokunuşla yapar.
 
-* **Klasörler:** Ana Sayfa'daki sayfasında veya **Geri Yükle** altındaki **Klasörler**'de **Klasör seç ve yedekle**'ye dokunun. Android klasörü ve yedek klasörü hiçbir zaman dahil edilmez.
 * **Mesajlar**, **Arama Kayıtları** ve **Duvar Kâğıtları:** Ana Sayfa'daki sayfalarında veya **Geri Yükle** altındaki çiplerinde **Şimdi yedekle**'ye dokunun. Önce sorar. Veritabanı veya duvar kâğıdı dosyaları olduğu gibi kopyalanır, bu yüzden tek tek mesaj veya arama seçilemez. Ekranlar telefonda şu an kaç kayıt olduğunu ve bu sürümden itibaren alınan her yedekte kaç kayıt bulunduğunu gösterir.
 * Mesaj ve arama kaydı **geri yüklemesi** yalnızca ekler: yedekte olup telefonda olmayan kayıtlar eklenir, hiçbir şey silinmez. Resimli mesajlar (MMS) eklenmez. Duvar kâğıdı geri yüklemesi mevcut dosyaları değiştirir; görünmesi için telefonu yeniden başlatmanız gerekebilir.
 
@@ -92,10 +91,10 @@ Bunun için telefona adb ile (USB veya Kablosuz hata ayıklama) bağlı bir PC'd
 
 * Bir yedekleme panelinde veya diyalogunda **Bu telefon** yerine **PC (EasyADB)** seçin. Bir PC bağlanana kadar soluk kalır. İlk seferde EasyADB PC'de sorar; sorulmaması için **Bu telefona güven**'i seçin. Tek yanıt bir yedeklemenin bütün uygulamalarını kapsar, 2 dakika yanıtlanmayan istek düşer. Beklerken telefonda **PC'de onay bekleniyor** ya da PC'nin meşgul olduğu yazar. Ret sonrasında kalanlar denenmez. Bir paneli her açtığınızda seçim **Bu telefon** olarak gelir.
 * Uygulamalar okundukça PC'ye gönderilir ve telefonda yer kaplamaz. PC için zstd sıkıştırması kullanılamaz.
-* Klasörler **Doğrudan PC'ye** gider ya da önce telefonda alınır; bunun için klasörler kadar boş yer gerekir. Mesajlar, arama kayıtları, duvar kâğıtları ve sistem ayarları her zaman önce telefonda alınır, sonra kopyalanır.
+* Mesajlar, arama kayıtları, duvar kâğıtları ve sistem ayarları her zaman önce telefonda alınır, sonra kopyalanır.
 * PC kendi kopyasını doğruladığında uygulama telefondaki kopyanın silinip silinmeyeceğini sorar. Cevabınız olmadan hiçbir şey silinmez.
 * Bir uygulama yedeklenirken **İptal**'in yanındaki **Bunu atla** o uygulamayı bırakıp sıradakine geçer. Kopyalanan kısmı sormadan silinir. Sırası gelmeyen uygulamalar atlanamaz. Sonuçta atlandı olarak listelenir, yeniden deneme onları da alır, her şeyin atlandığı iş **Yedek alınmadı** diye biter. Yedek PC'ye gidiyorsa düğme iki tarafta da vardır ve güncel EasyADB gerekir.
-* PC'de başlatılan uygulama ya da klasör yedeği burada aynı iş sayfasında, soru sormadan görünür: ilerleme, **İptal** ve uygulamalarda **Bunu atla**. Sayfa öne getirilmez; bildirim açar. Bunun için root'lu EasyADB ve kabuğa verilmiş root gerekir.
+* PC'de başlatılan uygulama yedeği burada aynı iş sayfasında, soru sormadan görünür: ilerleme, **İptal** ve **Bunu atla**. Sayfa öne getirilmez; bildirim açar. Bunun için root'lu EasyADB ve kabuğa verilmiş root gerekir.
 * PC'nin elindeki uygulamalar **Bekleyen uygulamaları yedekle** ve **Güncellenen uygulamaları yedekle** için yedeklenmiş sayılır.
 * PC'den, EasyADB'nin **Telefon verileri** sekmesi bu telefondan mesaj, arama kaydı, duvar kâğıdı ve sistem ayarı yedeklerini ister ve kopyalar. Telefon önce bildirimle ve uygulama içinde sorar: **Reddet**, **Yalnızca bu sefer** veya **Bu bilgisayara güven**. 2 dakika yanıt verilmezse hiçbir şey başlamaz. Güvenilen bilgisayarlar Ayarlar'da **Güvenilen bilgisayarlar** altındadır. Bu soru yalnızca EasyADB'nin yaptıklarını kapsar; adb üzerinden root'u olan bir PC telefonu kendisi de okuyabilir. Bildirimler kapalıysa EasyADB telefonda EasyADB'yi açar.
 * Kabuğa root vermek, telefonla eşleşmiş her PC'nin telefonda root komutu çalıştırabilmesi demektir. Yalnızca kendi PC'lerinizi eşleştirin.

@@ -91,7 +91,7 @@ sealed interface BackupsRequest {
     data class Open(val segment: BackupsSegment) : BackupsRequest
 }
 
-enum class BackupsSegment { APPS, MESSAGES, CALLS, FOLDERS, WALLPAPERS }
+enum class BackupsSegment { APPS, MESSAGES, CALLS, WALLPAPERS }
 
 @Composable
 private fun BackupsSegment.title(): String = stringResource(
@@ -99,7 +99,6 @@ private fun BackupsSegment.title(): String = stringResource(
         BackupsSegment.APPS -> R.string.chip_apps
         BackupsSegment.MESSAGES -> R.string.chip_messages
         BackupsSegment.CALLS -> R.string.chip_calls
-        BackupsSegment.FOLDERS -> R.string.chip_folders
         BackupsSegment.WALLPAPERS -> R.string.chip_wallpapers
     },
 )
@@ -136,7 +135,6 @@ fun BackupsScreen(model: MainViewModel, request: BackupsRequest?, onRequestHandl
                 BackupsSegment.APPS -> AppBackups(model, request, onRequestHandled)
                 BackupsSegment.MESSAGES -> FileSetBackups(model, listOf(FileSetKind.MESSAGES))
                 BackupsSegment.CALLS -> FileSetBackups(model, listOf(FileSetKind.CALLS))
-                BackupsSegment.FOLDERS -> FileSetBackups(model, listOf(FileSetKind.FOLDERS, FileSetKind.MEDIA))
                 BackupsSegment.WALLPAPERS -> FileSetBackups(model, listOf(FileSetKind.WALLPAPER))
             }
         }
@@ -267,7 +265,7 @@ private fun AppBackups(model: MainViewModel, request: BackupsRequest?, onRequest
                 if (list.systemSnapshots.isNotEmpty()) {
                     item(key = "system-header") { SettingsHeader(stringResource(R.string.system_saved)) }
                     items(list.systemSnapshots, key = { it }) { name ->
-                        SettingRow(name.removeSuffix("/system.json")) {
+                        SettingRow(name.removeSuffix("/system.json").removeSuffix("/system")) {
                             Row {
                                 TextButton({
                                     systemLoading = true
