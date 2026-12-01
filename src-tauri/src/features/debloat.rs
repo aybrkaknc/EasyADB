@@ -79,11 +79,11 @@ fn pm_ok(out: String) -> AppResult<()> {
 }
 
 pub fn apply(device: Device, package: &str, action: DebloatAction) -> AppResult<()> {
-    shell::validate_package(package)?;
     let removes = matches!(action, DebloatAction::Disable | DebloatAction::Uninstall);
     if removes && is_protected(package) {
         return Err(AppError::new(ErrorCode::Protected, package));
     }
+    shell::validate_package(package)?;
     match action {
         DebloatAction::Disable => {
             pm_ok(device.shell(&["pm", "disable-user", "--user", "0", package])?)
