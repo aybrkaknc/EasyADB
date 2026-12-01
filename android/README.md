@@ -190,16 +190,16 @@ Ayberk - [@aybrkaknc](https://github.com/aybrkaknc)
 
 <!-- MARKDOWN LINKS & IMAGES -->
 <!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
-[contributors-shield]: https://img.shields.io/github/contributors/aybrkaknc/EasyAndroid.svg?style=for-the-badge
-[contributors-url]: https://github.com/aybrkaknc/EasyAndroid/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/aybrkaknc/EasyAndroid.svg?style=for-the-badge
-[forks-url]: https://github.com/aybrkaknc/EasyAndroid/network/members
-[stars-shield]: https://img.shields.io/github/stars/aybrkaknc/EasyAndroid.svg?style=for-the-badge
-[stars-url]: https://github.com/aybrkaknc/EasyAndroid/stargazers
-[issues-shield]: https://img.shields.io/github/issues/aybrkaknc/EasyAndroid.svg?style=for-the-badge
-[issues-url]: https://github.com/aybrkaknc/EasyAndroid/issues
-[license-shield]: https://img.shields.io/github/license/aybrkaknc/EasyAndroid.svg?style=for-the-badge
-[license-url]: https://github.com/aybrkaknc/EasyAndroid/blob/main/LICENSE
+[contributors-shield]: https://img.shields.io/github/contributors/aybrkaknc/EasyADB.svg?style=for-the-badge
+[contributors-url]: https://github.com/aybrkaknc/EasyADB/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/aybrkaknc/EasyADB.svg?style=for-the-badge
+[forks-url]: https://github.com/aybrkaknc/EasyADB/network/members
+[stars-shield]: https://img.shields.io/github/stars/aybrkaknc/EasyADB.svg?style=for-the-badge
+[stars-url]: https://github.com/aybrkaknc/EasyADB/stargazers
+[issues-shield]: https://img.shields.io/github/issues/aybrkaknc/EasyADB.svg?style=for-the-badge
+[issues-url]: https://github.com/aybrkaknc/EasyADB/issues
+[license-shield]: https://img.shields.io/github/license/aybrkaknc/EasyADB.svg?style=for-the-badge
+[license-url]: https://github.com/aybrkaknc/EasyADB/blob/main/LICENSE
 [Kotlin-shield]: https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white
 [Kotlin-url]: https://kotlinlang.org/
 [Compose-shield]: https://img.shields.io/badge/Jetpack_Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white

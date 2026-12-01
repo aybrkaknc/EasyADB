@@ -7,9 +7,10 @@ Versiyon numaralandırması [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Yayınlanmamış]
+## [0.3.0] - 2026-12-01
 
 ### Eklenenler
+- Android uygulaması bu repoda `android/` klasöründe. Her sürüm release sayfasında PC kurulumu ile birlikte imzalı APK de içerir
 - Tek basışta seçilen her şey tek tarih klasörüne, `apps`, `calls`, `messages`, `wallpaper` ve `system` alt klasörleriyle yazılır; iki uygulamada da. Eski yedekler okunmaya devam eder
 - Klasör yedeği iki uygulamadan kaldırıldı
 - Telefon verilerinde mesaj ve arama kaydı adedi: PC'de seçim kutularının yanında, telefonda yedek ekranlarında ve yeni yedeklerin listesinde görünür. Telefonda mesaj ve arama geri yüklemesi artık yalnız eksik kayıtları ekler, hiçbir şeyi silmez

@@ -1,6 +1,6 @@
 [package]
 name = "easy-adb"
-version = "0.2.0"
+version = "0.3.0"
 description = "Desktop GUI for managing Android devices over ADB"
 authors = ["aybrkaknc"]
 license = "GPL-3.0-only"
