@@ -16,6 +16,7 @@ use tauri::{AppHandle, State};
 
 use crate::adb::{Device, shell};
 use crate::error::{AppError, AppResult, ErrorCode};
+use crate::features::backup::manifest;
 use crate::features::backup::phone::{self, PullOutcome};
 use crate::features::device::EASYANDROID_PACKAGE;
 use crate::features::phone_requests::{self, BOX};
@@ -57,7 +58,7 @@ pub struct Pc {
     pub name: String,
 }
 
-fn job_json(id: &str, created: u64, kind: &str, kinds: &[String], pc: &Pc) -> String {
+fn job_json(id: &str, created: u64, kind: &str, kinds: &[String], batch: &str, pc: &Pc) -> String {
     serde_json::json!({
         "format": JOB_FORMAT,
         "version": 1,
@@ -65,6 +66,7 @@ fn job_json(id: &str, created: u64, kind: &str, kinds: &[String], pc: &Pc) -> St
         "created": created,
         "type": kind,
         "kinds": kinds,
+        "batch": batch,
         "pc": pc.id,
         "pcName": pc.name,
     })
@@ -140,12 +142,13 @@ fn one_job(
     pc: &Pc,
     kind: &str,
     kinds: &[String],
+    batch: &str,
     task: &TaskHandle,
     reporter: &Reporter,
 ) -> AppResult<Vec<String>> {
     let now = phone_clock(device)?;
     let id = job_id(now);
-    let json = job_json(&id, now, kind, kinds, pc);
+    let json = job_json(&id, now, kind, kinds, batch, pc);
     reporter.progress("phone_wait", "", 0.0, 0.0);
     adb_script(
         device,
@@ -539,7 +542,6 @@ fn wanted(out: &str, id: &str) -> Wanted {
 }
 
 fn watch_json(id: &str, created: u64, items: &[String], parts: &[&str], pc: &Pc) -> String {
-    let packages: &[String] = if parts.is_empty() { &[] } else { items };
     serde_json::json!({
         "format": JOB_FORMAT,
         "version": 1,
@@ -547,7 +549,7 @@ fn watch_json(id: &str, created: u64, items: &[String], parts: &[&str], pc: &Pc)
         "created": created,
         "type": "watch",
         "names": items,
-        "packages": packages,
+        "packages": items,
         "parts": parts,
         "pc": pc.id,
         "pcName": pc.name,
@@ -580,7 +582,7 @@ fn leave_watch(device: Device, pc: &Pc, items: &[String], parts: &[&str]) -> Opt
 
 /// Runs `work`, a backup of this PC, while EasyADB shows how far it is. A cancel on the phone
 /// cancels `task`, and a skip leaves the running app out. The backup never waits for the phone:
-/// without an answer it runs the same. `parts` is empty for a backup of folders.
+/// without an answer it runs the same.
 ///
 /// Returns what `work` returned, and whether it was the phone that cancelled.
 pub fn watched<T>(
@@ -661,15 +663,20 @@ fn open_app(device: Device) {
 
 /// Asks EasyADB for the backups and copies them to the PC. A system snapshot never holds
 /// Wi-Fi passwords here, because the phone leaves the networks out.
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     device: Device,
     pc: &Pc,
     root: &Path,
     kinds: &[String],
     system: bool,
+    batch: &str,
     task: &TaskHandle,
     reporter: &Reporter,
 ) -> AppResult<Vec<PullOutcome>> {
+    if !manifest::is_batch(batch) {
+        return Err(AppError::invalid_input(batch));
+    }
     if kinds.iter().any(|k| !KINDS.contains(&k.as_str())) || (kinds.is_empty() && !system) {
         return Err(AppError::invalid_input("kinds"));
     }
@@ -682,12 +689,12 @@ pub fn run(
     let mut ids = Vec::new();
     let mut files = Vec::new();
     if !kinds.is_empty() {
-        let (a, b) = made(&one_job(device, pc, "files", kinds, task, reporter)?);
+        let (a, b) = made(&one_job(device, pc, "files", kinds, batch, task, reporter)?);
         ids.extend(a);
         files.extend(b);
     }
     if system {
-        let (a, b) = made(&one_job(device, pc, "system", &[], task, reporter)?);
+        let (a, b) = made(&one_job(device, pc, "system", &[], batch, task, reporter)?);
         ids.extend(a);
         files.extend(b);
     }
@@ -703,6 +710,7 @@ pub async fn start_phone_job(
     serial: String,
     kinds: Vec<String>,
     system: bool,
+    batch: String,
 ) -> AppResult<Vec<PullOutcome>> {
     let runner = state.runner()?;
     let _hold = state.requests.hold(&serial)?;
@@ -720,6 +728,7 @@ pub async fn start_phone_job(
             &root,
             &kinds,
             system,
+            &batch,
             &task,
             &reporter,
         );
@@ -840,9 +849,17 @@ mod tests {
 
     #[test]
     fn writes_a_job_the_phone_can_read() {
-        let json = job_json("pc-1-0", 1000, "files", &["messages".to_string()], &pc());
+        let json = job_json(
+            "pc-1-0",
+            1000,
+            "files",
+            &["messages".to_string()],
+            "2026-01-01_10-00-00",
+            &pc(),
+        );
         let value: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(value["format"], "easyandroid-job");
+        assert_eq!(value["batch"], "2026-01-01_10-00-00");
         assert_eq!(value["type"], "files");
         assert_eq!(value["kinds"][0], "messages");
         assert_eq!(value["created"], 1000);
@@ -896,6 +913,7 @@ mod tests {
                 root.path(),
                 &kinds,
                 system,
+                "2026-01-01_10-00-00",
                 &TaskHandle::default(),
                 &Reporter::silent(),
             )
@@ -1021,9 +1039,6 @@ mod tests {
             serde_json::from_str(&watch_json("pc-1-0", 5, &items, &["apk"], &pc())).unwrap();
         assert_eq!(value["type"], "watch");
         assert_eq!(value["packages"][0], "com.a");
-        let folders: serde_json::Value =
-            serde_json::from_str(&watch_json("pc-1-0", 5, &items, &[], &pc())).unwrap();
-        assert_eq!(folders["packages"], serde_json::json!([]));
     }
 
     #[test]
@@ -1036,6 +1051,7 @@ mod tests {
             root.path(),
             &["messages".to_string()],
             false,
+            "2026-01-01_10-00-00",
             &TaskHandle::default(),
             &Reporter::silent(),
         )

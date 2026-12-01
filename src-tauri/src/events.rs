@@ -37,13 +37,13 @@ pub struct PhoneRequestAsk {
     pub model: String,
     /// The group the request belongs to, which the answer covers.
     pub batch: String,
-    /// `app`, `folders`, `pull` or `speed`.
+    /// `app`, `pull` or `speed`.
     pub kind: String,
-    /// The first few packages, folders or backups.
+    /// The first few packages or backups.
     pub names: Vec<String>,
     /// The name the phone shows for the first app; empty when it sent none.
     pub label: String,
-    /// Apps, folders or backups in all; megabytes for `speed`.
+    /// Apps or backups in all; megabytes for `speed`.
     pub count: u32,
     pub data: bool,
     pub obb: bool,

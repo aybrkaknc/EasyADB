@@ -1,7 +1,6 @@
-//! File backups made by EasyADB (`files.json`): messages, call logs, wallpapers, folders.
+//! File backups made by EasyADB (`files.json`): messages, call logs and wallpapers.
 //!
-//! EasyADB only copies and checks them, and writes the folder kind itself when it streams
-//! folders from the phone. Restoring them is EasyADB's job. See
+//! The PC only copies and checks them; making and restoring them is the phone's job. See
 //! `docs/specs/EASYANDROID_INTEROP.md`.
 
 use std::fs;
@@ -15,17 +14,9 @@ use crate::error::{AppError, AppResult, ErrorCode};
 
 pub const FILES_MANIFEST: &str = "files.json";
 pub const FORMAT: &str = "easyandroid-files";
-/// The top of shared storage; folder backups are taken from here.
-pub const STORAGE: &str = "/storage/emulated/0";
-
-/// Folders that a folder backup never takes: apps and the backups themselves.
-const SKIPPED: [&str; 2] = ["Android", "EasyAndroid"];
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Type, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    Media,
-    Folders,
     Wallpaper,
     Calls,
     Messages,
@@ -35,16 +26,14 @@ impl Kind {
     /// Start of the backup folder name.
     pub fn prefix(self) -> &'static str {
         match self {
-            Kind::Media => "media",
-            Kind::Folders => "folders",
             Kind::Wallpaper => "wallpaper",
             Kind::Calls => "calls",
             Kind::Messages => "messages",
         }
     }
 
-    /// The one place and the files of the fixed kinds. `None` for folders and media.
-    fn place(self) -> Option<(&'static str, Vec<String>)> {
+    /// The one place and the files of a kind.
+    fn place(self) -> (&'static str, Vec<String>) {
         fn database(name: &str) -> Vec<String> {
             ["", "-wal", "-shm", "-journal"]
                 .iter()
@@ -52,7 +41,7 @@ impl Kind {
                 .collect()
         }
         match self {
-            Kind::Wallpaper => Some((
+            Kind::Wallpaper => (
                 "/data/system/users/0",
                 [
                     "wallpaper",
@@ -63,16 +52,15 @@ impl Kind {
                 ]
                 .map(String::from)
                 .to_vec(),
-            )),
-            Kind::Calls => Some((
+            ),
+            Kind::Calls => (
                 "/data/data/com.android.providers.contacts/databases",
                 database("calllog.db"),
-            )),
-            Kind::Messages => Some((
+            ),
+            Kind::Messages => (
                 "/data/user_de/0/com.android.providers.telephony/databases",
                 database("mmssms.db"),
-            )),
-            Kind::Media | Kind::Folders => None,
+            ),
         }
     }
 }
@@ -107,26 +95,9 @@ impl FileSet {
     }
 }
 
-/// A single folder name that a folder backup may take.
-pub fn is_choosable(name: &str) -> bool {
-    !name.is_empty()
-        && name != "."
-        && name != ".."
-        && !name.starts_with('.')
-        && !SKIPPED.contains(&name)
-        && !name
-            .chars()
-            .any(|c| c == '/' || c == '\\' || c.is_control())
-}
-
 fn allowed(kind: Kind, parent: &str, names: &[String]) -> bool {
-    if names.is_empty() {
-        return false;
-    }
-    match kind.place() {
-        None => parent == STORAGE && names.iter().all(|n| is_choosable(n)),
-        Some((place, files)) => parent == place && names.iter().all(|n| files.contains(n)),
-    }
+    let (place, files) = kind.place();
+    !names.is_empty() && parent == place && names.iter().all(|n| files.contains(n))
 }
 
 /// Parses and checks `files.json` text, wherever it was read from. Backups may come from
@@ -150,29 +121,6 @@ pub fn read(dir: &Path) -> AppResult<FileSet> {
     let text = fs::read_to_string(dir.join(FILES_MANIFEST))
         .map_err(|e| AppError::new(ErrorCode::BackupInvalid, e.to_string()))?;
     parse(&text)
-}
-
-/// The new `files.json` for folders EasyADB streamed from the phone.
-pub fn for_folders(
-    now: &chrono::DateTime<chrono::Local>,
-    device: DeviceSnapshot,
-    items: Vec<Item>,
-) -> FileSet {
-    FileSet {
-        format: FORMAT.into(),
-        version: 1,
-        kind: Kind::Folders,
-        app_version: env!("CARGO_PKG_VERSION").into(),
-        created_at: now.to_rfc3339(),
-        device,
-        items,
-        count: None,
-    }
-}
-
-pub fn write(dir: &Path, set: &FileSet) -> AppResult<()> {
-    fs::write(dir.join(FILES_MANIFEST), serde_json::to_vec_pretty(set)?)?;
-    Ok(())
 }
 
 /// Backup folders in `root` that hold a valid `files.json`, newest first.
@@ -251,18 +199,10 @@ mod tests {
     }
 
     #[test]
-    fn folders_come_from_shared_storage_only() {
-        let folders = CALLS
-            .replace("\"calls\"", "\"folders\"")
-            .replace(
-                "/data/data/com.android.providers.contacts/databases",
-                STORAGE,
-            )
-            .replace("[\"calllog.db\", \"calllog.db-wal\"]", "[\"DCIM\"]");
-        assert_eq!(parse(&folders).unwrap().kind, Kind::Folders);
-        for bad in ["Android", "EasyAndroid", ".hidden", "a/b", ".."] {
-            let text = folders.replace("DCIM", bad);
-            assert!(parse(&text).is_err(), "{bad}");
+    fn leaves_old_folder_backups_out() {
+        for kind in ["folders", "media"] {
+            let old = CALLS.replace("\"calls\"", &format!("\"{kind}\""));
+            assert!(parse(&old).is_err(), "{kind}");
         }
     }
 

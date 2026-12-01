@@ -50,8 +50,6 @@
     "kind": {
       "messages": "Mesajlar",
       "calls": "Arama kayıtları",
-      "folders": "Klasörler",
-      "media": "Medya",
       "wallpaper": "Duvar kâğıtları"
     },
     "deleteTitle": "Telefondaki kopyalar silinsin mi?",
@@ -242,10 +240,6 @@
     }
   },
   "backup": {
-    "tabs": {
-      "apps": "Uygulamalar",
-      "folders": "Klasörler"
-    },
     "filter": {
       "user": "Kullanıcı",
       "system": "Sistem",
@@ -321,11 +315,6 @@
       "checking": "Root kontrol ediliyor...",
       "missing": "Root yok veya izin reddedildi. Uygulama verisi kopyalanamaz, yalnızca uygulamanın kendisi işlenir. Cihaz sorduğunda \"Shell\" için root iznini verin.",
       "recheck": "Root'u tekrar kontrol et"
-    },
-    "folders": {
-      "hint": "Telefonun klasörlerini telefonda yer kaplamadan doğrudan bu bilgisayara aktarır. Android klasörü ve yedek klasörü hiçbir zaman dahil edilmez.",
-      "start": "{{count}} klasörü yedekle",
-      "empty": "Klasör bulunamadı"
     },
     "fileSets": {
       "title": "Dosya yedekleri",
@@ -665,7 +654,6 @@
     "skip": "Bunu atla",
     "title": {
       "app": "Uygulama yedeği",
-      "folders": "Klasör yedeği",
       "pull": "Telefondaki yedekler kopyalanıyor",
       "speed": "Aktarım hız testi",
       "phoneData": "Telefonun aldığı yedek",
@@ -732,7 +720,6 @@
     },
     "summary": {
       "app": "{{done}} / {{total}} uygulama yedeklendi",
-      "folders": "{{done}} / {{total}} klasör yedeklendi",
       "phoneData": "{{done}} / {{total}} öğe yedeklendi"
     },
     "confirm": {
@@ -748,7 +735,6 @@
     "speedTitle": "{{model}} telefonu Wi-Fi aktarım hız testi başlatmak istiyor",
     "body": {
       "app": "{{count}} uygulama bu bilgisayara yedeklensin.",
-      "folders": "{{count}} klasör bu bilgisayara aktarılsın.",
       "pull": "Telefondaki {{count}} yedek bu bilgisayara kopyalansın.",
       "speed": "Her yönde {{count}} MB ile aktarım hızı ölçülsün."
     },

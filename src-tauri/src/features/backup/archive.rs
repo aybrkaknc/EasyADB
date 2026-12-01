@@ -65,8 +65,10 @@ pub fn import(src: &Path, root: &Path) -> AppResult<PathBuf> {
     let top = top.ok_or_else(|| AppError::new(ErrorCode::BackupInvalid, "empty archive"))?;
 
     // An import is an operation of its own.
-    let batch = root.join(manifest::batch_name(&chrono::Local::now()));
-    let target = manifest::free_path(&batch, &top);
+    let apps = root
+        .join(manifest::batch_name(&chrono::Local::now()))
+        .join(manifest::APPS);
+    let target = manifest::free_path(&apps, &top);
     let result = (|| -> AppResult<()> {
         for i in 0..archive.len() {
             let mut entry = archive.by_index(i).map_err(zip_err)?;

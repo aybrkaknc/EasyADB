@@ -4,7 +4,6 @@ mod appops;
 mod archive;
 pub mod create;
 pub mod fileset;
-pub mod folders;
 pub mod icon;
 pub mod manifest;
 mod permissions;
@@ -75,6 +74,7 @@ pub async fn start_backup(
     serial: String,
     packages: Vec<String>,
     options: BackupOptions,
+    batch: String,
 ) -> AppResult<Vec<BackupOutcome>> {
     let runner = state.runner()?;
     let _hold = state.requests.hold(&serial)?;
@@ -86,14 +86,17 @@ pub async fn start_backup(
         let device = Device::new(&*runner, &serial);
         let pc = this_pc(&app);
         let snapshot = create::snapshot(device);
-        // Everything this operation makes goes into one folder.
-        let batch = root.join(manifest::batch_name(&chrono::Local::now()));
+        // Everything of one press goes into one folder, which the caller names.
+        if !manifest::is_batch(&batch) {
+            return Err(AppError::invalid_input(batch));
+        }
+        let apps = root.join(&batch).join(manifest::APPS);
         let names = app_icons::cache_dir(&app)
             .map(|dir| app_icons::labels(&dir))
             .unwrap_or_default();
         let job = Job {
             device,
-            root: &batch,
+            root: &apps,
             label: None,
             names: &names,
             task: &task,
@@ -263,7 +266,7 @@ pub async fn pull_phone_backups(
     result
 }
 
-/// Messages, call logs, folders and wallpapers on the PC, from `files.json` backups.
+/// Messages, call logs and wallpapers on the PC, from `files.json` backups.
 #[tauri::command]
 #[specta::specta]
 pub async fn list_file_sets(app: AppHandle) -> AppResult<Vec<fileset::FileSetSummary>> {
@@ -324,46 +327,6 @@ pub async fn push_backup_to_phone(
             &task,
             &reporter,
         );
-        reporter.finish(&result);
-        result
-    })
-    .await;
-    state.tasks.finish(&task_id);
-    result
-}
-
-/// Streams folders of the phone's shared storage into one backup on the PC.
-#[tauri::command]
-#[specta::specta]
-pub async fn start_folder_backup(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    task_id: String,
-    serial: String,
-    names: Vec<String>,
-) -> AppResult<String> {
-    let runner = state.runner()?;
-    let _hold = state.requests.hold(&serial)?;
-    let task = state.tasks.start(&task_id);
-    let board = Arc::new(phone_jobs::Board::new(names.clone()));
-    let reporter = watching(Reporter::new(app.clone(), &task_id), &board);
-    let result = blocking(move || {
-        let root = backup_root(&app)?;
-        let device = Device::new(&*runner, &serial);
-        let pc = this_pc(&app);
-        let snapshot = create::snapshot(device);
-        let has_root = device::check_root(device);
-        let backup =
-            || folders::stream(device, &root, &names, &snapshot, has_root, &task, &reporter);
-        let (result, from_phone) =
-            phone_jobs::watched(device, &pc, &board, &[], &task, backup, Result::is_ok);
-        let result = result.map_err(|err| {
-            if err.code == ErrorCode::Cancelled {
-                cancelled_by(from_phone)
-            } else {
-                err
-            }
-        });
         reporter.finish(&result);
         result
     })

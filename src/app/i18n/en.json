@@ -50,8 +50,6 @@
     "kind": {
       "messages": "Messages",
       "calls": "Call logs",
-      "folders": "Folders",
-      "media": "Media",
       "wallpaper": "Wallpapers"
     },
     "deleteTitle": "Remove the copies on the phone?",
@@ -242,10 +240,6 @@
     }
   },
   "backup": {
-    "tabs": {
-      "apps": "Apps",
-      "folders": "Folders"
-    },
     "filter": {
       "user": "User",
       "system": "System",
@@ -321,11 +315,6 @@
       "checking": "Checking root...",
       "missing": "No root, or root was denied. App data cannot be copied, only the app itself. When the device asks, allow root for \"Shell\".",
       "recheck": "Check root again"
-    },
-    "folders": {
-      "hint": "Streams folders of the phone straight to this PC without using space on the phone. The Android folder and the backup folder are never included.",
-      "start": "Back up {{count}} folders",
-      "empty": "No folders found"
     },
     "fileSets": {
       "title": "File backups",
@@ -665,7 +654,6 @@
     "skip": "Skip this",
     "title": {
       "app": "App backup",
-      "folders": "Folder backup",
       "pull": "Copying backups from the phone",
       "speed": "Transfer speed test",
       "phoneData": "Backup made by the phone",
@@ -732,7 +720,6 @@
     },
     "summary": {
       "app": "{{done}} / {{total}} apps backed up",
-      "folders": "{{done}} / {{total}} folders backed up",
       "phoneData": "{{done}} / {{total}} items backed up"
     },
     "confirm": {
@@ -748,7 +735,6 @@
     "speedTitle": "The phone {{model}} wants to start a Wi-Fi transfer speed test",
     "body": {
       "app": "Back up {{count}} apps to this PC.",
-      "folders": "Stream {{count}} folders to this PC.",
       "pull": "Copy {{count}} backups from the phone to this PC.",
       "speed": "Measure the transfer speed with {{count}} MB each way."
     },

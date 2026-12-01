@@ -8,7 +8,7 @@ import { formatBytes, formatDate } from "../../shared/lib/format";
 import { Button } from "../../shared/ui/Button";
 
 /**
- * Messages, call logs, folders and wallpapers on this PC. EasyADB cannot restore them; it
+ * Messages, call logs and wallpapers on this PC. EasyADB cannot restore them; it
  * sends them back to the phone's backup folder, where EasyADB restores them.
  */
 export function FileSetsSection({ device }: { device: DeviceEntry | null }) {

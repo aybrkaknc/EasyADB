@@ -16,6 +16,7 @@ import { EmptyState, Spinner } from "../../shared/ui/Feedback";
 import { Panel } from "../../shared/ui/Panel";
 import { InfoTip } from "../../shared/ui/InfoTip";
 import { RootMark } from "../../shared/ui/RootMark";
+import { batchName } from "./batch";
 import { PhoneCopiesDialog, type PhoneCopy } from "./PhoneCopiesDialog";
 import { RootStatus } from "./RootStatus";
 import { PhoneDataTab } from "./PhoneDataTab";
@@ -217,7 +218,7 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
   );
   const allVisible = visible.length > 0 && visible.every((a) => selection.has(a.package));
 
-  const start = async (chosenPackages: string[]) => {
+  const start = async (chosenPackages: string[], batch: string) => {
     // The smallest apps first; an app whose size is not known yet goes last.
     const sizeOfApp = (pkg: string) => {
       const s = sizeOf.get(pkg);
@@ -242,12 +243,18 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
       // In the order the backup copies them.
       parts: ["apk", ...(["obb", "data", "external", "media"] as const).filter((p) => chosen[p])],
       run: ({ taskId }) =>
-        commands.startBackup(taskId, device.serial, packages, {
-          includeObb: chosen.obb,
-          includeData: chosen.data,
-          includeExternal: chosen.external,
-          includeMedia: chosen.media,
-        }),
+        commands.startBackup(
+          taskId,
+          device.serial,
+          packages,
+          {
+            includeObb: chosen.obb,
+            includeData: chosen.data,
+            includeExternal: chosen.external,
+            includeMedia: chosen.media,
+          },
+          batch,
+        ),
       report: (list) =>
         list.map((o) => {
           const [line] = reportOutcomes([{ id: o.package, error: o.error }], name);
@@ -258,7 +265,8 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
             ? { key: o.package, state: "warning", note: t("job.note.dataSkipped") }
             : { key: o.package, state: line?.state ?? "done", note: line?.note };
         }),
-      retry: (keys) => void start(keys),
+      // What is tried again belongs to the same press.
+      retry: (keys) => void start(keys, batch),
     });
     if (!outcomes) return;
     selection.clear();
@@ -267,13 +275,13 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
   };
 
   // The phone's data goes after the apps, with the same button.
-  const startPhone = async (choices: PhoneChoice[]) => {
-    const arrived = await runPhoneData(
-      t,
-      device,
-      choices,
-      (keys) => void startPhone(choices.filter((c) => keys.includes(c))),
-    );
+  const startPhone = async (choices: PhoneChoice[], batch: string) => {
+    const arrived = await runPhoneData(t, device, choices, batch, (keys) => {
+      void startPhone(
+        choices.filter((c) => keys.includes(c)),
+        batch,
+      );
+    });
     if (!arrived) return;
     setPhoneChosen([]);
     for (const key of ["fileSets", "systemBackups", "phoneBackups"]) {
@@ -284,8 +292,10 @@ export function AppsTab({ device, onDone }: { device: DeviceEntry; onDone: () =>
 
   const active = selection.count > 0 || phoneChosen.length > 0;
   const startAll = async () => {
-    if (selectedIds.length > 0) await start(selectedIds);
-    if (phoneChosen.length > 0 && phoneReady) await startPhone(phoneChosen);
+    // One folder for everything that this press starts.
+    const batch = batchName(new Date());
+    if (selectedIds.length > 0) await start(selectedIds, batch);
+    if (phoneChosen.length > 0 && phoneReady) await startPhone(phoneChosen, batch);
   };
 
   const count = (f: Filter) =>

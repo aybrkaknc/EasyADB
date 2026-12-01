@@ -20,7 +20,7 @@ use crate::awake::Awake;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::events::{PhoneBatchEnd, PhoneJobEvent, PhoneRequestAsk, TaskState};
 use crate::features::backup::create::{self, BackupOptions, Job};
-use crate::features::backup::{folders, manifest, phone};
+use crate::features::backup::{manifest, phone};
 use crate::features::device::{self, EASYANDROID_PACKAGE};
 use crate::features::phone_batches::{Book, EndReason, Step};
 use crate::features::settings::backup_root;
@@ -70,8 +70,6 @@ pub struct Request {
     #[serde(default)]
     pub media: bool,
     #[serde(default)]
-    pub names: Vec<String>,
-    #[serde(default)]
     pub ids: Vec<String>,
     /// System snapshot files (`system_*.json`) for `pull`.
     #[serde(default)]
@@ -97,7 +95,6 @@ pub enum Work {
         package: String,
         options: BackupOptions,
     },
-    Folders(Vec<String>),
     Pull {
         ids: Vec<String>,
         system: Vec<String>,
@@ -154,7 +151,6 @@ impl Request {
                     },
                 })
             }
-            "folders" => folders::check_names(&self.names).map(Work::Folders),
             "pull" => {
                 let named = !self.ids.is_empty() || !self.system.is_empty();
                 let valid = self.ids.iter().all(|id| phone::is_id(id))
@@ -180,14 +176,13 @@ impl Request {
 
     fn count(&self) -> u32 {
         match self.kind.as_str() {
-            "folders" => self.names.len() as u32,
             "pull" => (self.ids.len() + self.system.len()) as u32,
             "speed" => self.megabytes,
             _ => self.size(),
         }
     }
 
-    /// What the request is about, for people: folders, backups or the package.
+    /// What the request is about, for people: backups or the package.
     fn label(&self) -> Option<String> {
         let shown: String = self
             .label
@@ -219,7 +214,6 @@ impl Request {
     fn names(&self) -> Vec<String> {
         let all = match self.kind.as_str() {
             "app" => vec![self.package.clone()],
-            "folders" => self.names.clone(),
             _ => self.ids.iter().chain(&self.system).cloned().collect(),
         };
         all.into_iter().take(SHOWN_NAMES).collect()
@@ -1115,7 +1109,10 @@ impl RunningJob {
                     .lock()
                     .unwrap()
                     .entry(format!("{}/{}", self.event.phone, self.event.batch))
-                    .or_insert_with(|| root.join(manifest::batch_name(&chrono::Local::now())))
+                    .or_insert_with(|| {
+                        root.join(manifest::batch_name(&chrono::Local::now()))
+                            .join(manifest::APPS)
+                    })
                     .clone();
                 let names = HashMap::new();
                 let job = Job {
@@ -1142,19 +1139,6 @@ impl RunningJob {
                         .map(|f| format!("data_failed:{f}")),
                 );
                 Ok(notes)
-            }
-            Work::Folders(names) => {
-                let snapshot = create::snapshot(device);
-                folders::stream(
-                    device,
-                    &root,
-                    names,
-                    &snapshot,
-                    device::check_root(device),
-                    &self.task,
-                    reporter,
-                )?;
-                Ok(vec![])
             }
             Work::Speed(megabytes) => {
                 let speed = speed::measure(device, *megabytes, &self.task, reporter)?;
@@ -1407,7 +1391,8 @@ mod tests {
             let r = request("app", &format!(r#","package":"{bad}""#));
             assert!(r.check().is_err(), "{bad}");
         }
-        let folders = request("folders", r#","names":["DCIM","../etc"]"#);
+        // Folder backups are gone, so the phone cannot ask for one.
+        let folders = request("folders", r#","names":["DCIM"]"#);
         assert!(folders.check().is_err());
         let pull = request("pull", r#","ids":["a_1","x/../y"]"#);
         assert!(pull.check().is_err());

@@ -5,21 +5,24 @@ Telefon EasyADB (`com.aybrkaknc.easyandroid`) telefonda çalışan, root gerekti
 ## 1. Yedek klasörü
 
 ```text
-<kök>/<YYYY-MM-DD_HH-MM-SS>/<paket> - <uygulama adı>/
-  manifest.json            en son yazılır; olmayan klasör eksik yedektir
-  apk/base.apk, apk/split_*.apk
-  obb/<dosyalar>           isteğe bağlı
-  data.tar | data.tar.zst  isteğe bağlı, root gerekir
-  data_de.tar[.zst]        isteğe bağlı (extras)
-  data_ext.tar[.zst]       isteğe bağlı (extras)
-  media.tar[.zst]          isteğe bağlı (extras)
+<kök>/<YYYY-MM-DD_HH-MM-SS>/
+  apps/<paket> - <uygulama adı>/
+    manifest.json            en son yazılır; olmayan klasör eksik yedektir
+    apk/base.apk, apk/split_*.apk
+    obb/<dosyalar>           isteğe bağlı
+    data.tar | data.tar.zst  isteğe bağlı, root gerekir
+    data_de.tar[.zst]        isteğe bağlı (extras)
+    data_ext.tar[.zst]       isteğe bağlı (extras)
+    media.tar[.zst]          isteğe bağlı (extras)
+  calls/, messages/, wallpaper/    dosya yedekleri (bölüm 8)
+  system/system.json               sistem ayarı yedeği (bölüm 6)
 ```
 
-- Bir yedekleme işleminin her şeyi, işlemin başladığı anın adını taşıyan tek klasöre yazılır. Uygulama klasörü `<paket> - <ad>` biçimindedir; ad 60 karakterde kesilir, `\ / : * ? " < > |` ve kontrol karakterleri atılır, bilinmiyorsa paket adının son parçasından üretilir. Dosya yedekleri türün adını alır (`messages`, `calls`, `folders`, `media`, `wallpaper`). Ad doluysa sonuna ` (2)` eklenir. Boş kalan işlem klasörü silinir.
-- Yedek kimliği köke göre yoldur: `<işlem>/<klasör>`. Tek parçalı eski kimlikler (`<paket>_<YYYYMMDD-HHMMSS>`, `system_<zaman>.json`) okunmaya devam eder. Kimliğin her parçası kabuk komutlarında tırnaklanır.
+- Bir yedekleme basışının her şeyi, basış anının adını taşıyan tek klasöre alt klasörleriyle yazılır; yalnız seçilenlerin alt klasörü oluşur. PC'de başlatılan basışta ad PC saatiyle, telefonda başlatılanda telefon saatiyle verilir. Başarısız öğeler yeniden denenince aynı klasöre yazılır. Uygulama klasörü `<paket> - <ad>` biçimindedir; ad 60 karakterde kesilir, `\ / : * ? " < > |` ve kontrol karakterleri atılır, bilinmiyorsa paket adının son parçasından üretilir. Dosya yedekleri türün adını alır (`messages`, `calls`, `wallpaper`). Ad doluysa sonuna ` (2)` eklenir (`system (2)/system.json` gibi). Boş kalan üst klasörler silinir.
+- Yedek kimliği köke göre yoldur: `<işlem>/apps/<klasör>`, `<işlem>/<tür>`, `<işlem>/system/system.json`. Eski kimlikler (`<işlem>/<klasör>`, `<işlem>/system.json`, `<paket>_<YYYYMMDD-HHMMSS>`, `system_<zaman>.json`) okunmaya, geri yüklenmeye ve silinmeye devam eder. Kimliğin her parçası kabuk komutlarında tırnaklanır.
 - EasyADB varsayılan kökü: `Belgelerim\EasyADB\Backups`. EasyADB: `/sdcard/EasyAndroid/Backups`.
 - `data*.tar` içinde tek üst klasör vardır: paket adı. Ayıklama hedefi üst klasördür (`/data/data`, `/data/user_de/0`, `/data/media/0/Android/data`, `/data/media/0/Android/media`).
-- Sistem ayarı yedeği işlem klasöründeki `system.json` dosyasıdır.
+- Sistem ayarı yedeği işlem klasöründeki `system/system.json` dosyasıdır.
 
 ## 2. manifest.json
 
@@ -82,7 +85,7 @@ Koruma: `disable` ve `uninstall` şu paketler için reddedilir:
 
 ## 6. Sistem ayarı yedeği
 
-`system_<YYYYMMDD-HHMMSS>.json`, `format: "easyandroid-system"`, `version: 1`. Alanlar: `createdAt`, `device`, `settings` (`system`/`secure`/`global` → anahtar/değer), `roles` (rol → paket listesi), `wifi[]` (`ssid`, `security`, `password?`).
+`<işlem>/system/system.json` (eskiden `system_<YYYYMMDD-HHMMSS>.json`), `format: "easyandroid-system"`, `version: 1`. Alanlar: `createdAt`, `device`, `settings` (`system`/`secure`/`global` → anahtar/değer), `roles` (rol → paket listesi), `wifi[]` (`ssid`, `security`, `password?`).
 
 Anahtar adı `[A-Za-z0-9._]{1,199}` olmalı ve kimlik, güvenlik, SIM veya durum bilgisi taşıyan anahtarlar (örnek: `android_id`, `bluetooth_`, `setup_`, `adb_`, `lock_`, `token`, `password`, `sim_`, `wifi_on`, `airplane_mode_on`) geri yüklenmez. Tam engel listesi kaynakta `core/SystemBackup.kt` içindedir ve EasyADB'de `system_backup.rs` ile aynıdır.
 
@@ -92,17 +95,17 @@ Roller: `android.app.role.{BROWSER,DIALER,SMS,HOME,ASSISTANT,CALL_SCREENING,CALL
 
 ## 7. Telefondan PC'ye çekme
 
-EasyADB cihaz bağlanınca `/sdcard/EasyAndroid/Backups` altında yedek ve `system_*.json` dosyası arar (PC'de zaten olanlar atlanır). Bulursa kullanıcıya sorar. Yedek root gerektiren veri içeriyorsa (data veya extras) kullanıcı, kabuğa (shell) root izni vermesi gerektiği konusunda uyarılır; izin verilmezse bu dosyalar okunamayabilir. Onay verilirse yedekler EasyADB yedek klasörüne çekilir; her dosyanın boyutu ve SHA-256'sı `manifest.json` ile doğrulanır, manifest en son yazılır. Dosyalar önce düz kabukla okunur; okunamazsa ve kullanıcı root verdiyse `su -c cat` ile yeniden denenir. Sistem ayarı dosyaları aynı klasöre kopyalanır. Daha sonra Geri yükle sekmesinden geri yüklenir.
+EasyADB cihaz bağlanınca `/sdcard/EasyAndroid/Backups` altında yedek ve sistem ayarı dosyası arar (PC'de zaten olanlar atlanır). Bulursa kullanıcıya sorar. Yedek root gerektiren veri içeriyorsa (data veya extras) kullanıcı, kabuğa (shell) root izni vermesi gerektiği konusunda uyarılır; izin verilmezse bu dosyalar okunamayabilir. Onay verilirse yedekler EasyADB yedek klasörüne çekilir; her dosyanın boyutu ve SHA-256'sı `manifest.json` ile doğrulanır, manifest en son yazılır. Dosyalar önce düz kabukla okunur; okunamazsa ve kullanıcı root verdiyse `su -c cat` ile yeniden denenir. Sistem ayarı dosyaları aynı klasöre kopyalanır. Daha sonra Geri yükle sekmesinden geri yüklenir.
 
 Yalnızca varsayılan klasör taranır. EasyADB'de seçilmiş başka bir klasör (SAF) taranmaz.
 
 ## 8. Dosya yedekleri (`files.json`)
 
-Mesajlar, arama kayıtları, klasörler, duvar kâğıtları ve medya için EasyADB `<tür>_<YYYYMMDD-HHMMSS>/` klasörü yazar: `files.json` (en son yazılır) ve `0.tar`, `1.tar`, ... EasyADB bu klasörleri yalnızca kopyalar ve doğrular, içeriği ayıklamaz ve geri yüklemez.
+Mesajlar, arama kayıtları ve duvar kâğıtları için telefon EasyADB `<işlem>/<tür>/` klasörü yazar: `files.json` (en son yazılır) ve `0.tar`, `1.tar`, ... EasyADB bu klasörleri yalnızca kopyalar ve doğrular, içeriği ayıklamaz ve geri yüklemez.
 
-`files.json`: `format: "easyandroid-files"`, `version: 1`, `kind` (`media`, `folders`, `wallpaper`, `calls`, `messages`), `appVersion`, `createdAt`, `device`, `items[]` (`parent`, `names[]`, `stored`, `size`, `sha256`) ve isteğe bağlı `count` (yalnız `calls` ve `messages`: yedekteki kayıt sayısı; yoksa veya `null` ise bilinmiyor). Geçerli yerler: `folders` ve `media` için `parent` yalnızca `/storage/emulated/0`, adlar `Android`, `EasyADB` ve nokta ile başlayan olmayan tek klasör adı; diğer türler için sabit yer ve ad listesi EasyADB `core/FileSets.kt` içindedir.
+`files.json`: `format: "easyandroid-files"`, `version: 1`, `kind` (`wallpaper`, `calls`, `messages`), `appVersion`, `createdAt`, `device`, `items[]` (`parent`, `names[]`, `stored`, `size`, `sha256`) ve isteğe bağlı `count` (yalnız `calls` ve `messages`: yedekteki kayıt sayısı; yoksa veya `null` ise bilinmiyor). Her tür için sabit yer ve ad listesi EasyADB `core/FileSets.kt` içindedir. Eski `folders` ve `media` türleri kaldırıldı: iki uygulama da bu yedekleri listelemez ve geri yüklemez, dosyalara dokunmaz.
 
-EasyADB PC'den klasör yedeği alırken (`tar -cf - -C /storage/emulated/0 <klasör>`) aynı biçimi yazar: `kind: "folders"`, `parent: "/storage/emulated/0"`, `0.tar`, `1.tar`. Böylece EasyADB onları geri yükleyebilir. PC'deki dosya yedekleri **Telefona gönder** ile telefonun yedek klasörüne kopyalanır. EasyADB var olan bir klasörün üzerine yazmaz.
+PC'deki dosya yedekleri **Telefona gönder** ile telefonun yedek klasörüne kopyalanır. EasyADB var olan bir klasörün üzerine yazmaz.
 
 Telefon `calls` ve `messages` geri yüklerken veritabanı dosyasını değiştirmez: yedekteki veritabanını geçici bir klasöre açar ve yalnız telefonda olmayan kayıtları ekler; hiçbir kaydı silmez. Arama kaydı `number, date, type, duration`, SMS `address, date, type, body` ile eşleştirilir. MMS eklenmez.
 
@@ -127,10 +130,9 @@ PC ile telefon arasında iş istemek için ağ gerekmez. Klasör `/data/local/tm
 
 **İstek** (`format: "easyandroid-request"`, `version: 1`): `id` (`[A-Za-z0-9-]{1,64}`), `batch` (tek dokunuşla gönderilen isteklerin ortak kimliği, `id` biçiminde), `index` (gruptaki sıra, 0'dan) ve `size` (gruptaki istek sayısı, en çok 1000), `created` (telefon saniyesi), `phone` (`ro.serialno`), `type` ve alanlar:
 
-- `app`: `package`, `data`, `obb`, `externalData`, `media` (boolean), isteğe bağlı `label` (uygulamanın görünen adı; yalnız pencerelerde gösterilir, en çok 80 karakter). EasyADB `create.rs` ile PC'de `<paket>_<zaman>/` yedeği alır.
-- `folders`: `names[]`. EasyADB klasörleri doğrudan PC'ye akıtır.
+- `app`: `package`, `data`, `obb`, `externalData`, `media` (boolean), isteğe bağlı `label` (uygulamanın görünen adı; yalnız pencerelerde gösterilir, en çok 80 karakter). EasyADB `create.rs` ile PC'de `<işlem>/apps/` altına yedek alır; bir gruptaki uygulamalar aynı işlem klasörüne yazılır.
 - `speed`: `megabytes` (1-256). EasyADB telefondan PC'ye ve PC'den telefona `megabytes` MB rastgele veri aktarır ve süreyi ölçer. Sonuç `notes[]` içinde `speed_to_pc:<MB/sn>` ve `speed_to_phone:<MB/sn>` olarak gelir (1 MB = 1.000.000 bayt).
-- `pull`: `ids[]` (telefondaki yedek klasör adları: uygulama veya dosya yedeği) ve `system[]` (`<işlem>/system.json` ya da eski `system_<zaman>.json`). En az biri dolu olmalıdır. EasyADB bunları PC'ye çeker, her dosyanın boyutunu ve SHA-256'sını doğrular.
+- `pull`: `ids[]` (telefondaki yedek klasör adları: uygulama veya dosya yedeği) ve `system[]` (`<işlem>/system/system.json` ya da eski biçimler). En az biri dolu olmalıdır. EasyADB bunları PC'ye çeker, her dosyanın boyutunu ve SHA-256'sını doğrular.
 
 `batch` yoksa istek tek başına bir gruptur (`batch=id`, `index=0`, `size=1`).
 
@@ -144,8 +146,10 @@ PC ile telefon arasında iş istemek için ağ gerekmez. Klasör `/data/local/tm
 
 **Telefona iş** (`job.json`, `format: "easyandroid-job"`, `version: 1`): `id`, `created` (telefon saniyesi, 10 dakikadan eskiyse çalışmaz), `pc` (EasyADB'nin ürettiği kalıcı kimlik), `pcName` (bilgisayar adı), `type` ve alanlar:
 
-- `files`: `kinds[]` (`messages`, `calls`, `wallpaper`). Klasörleri PC kendisi akıtır, bu iş onları içermez.
+- `files`: `kinds[]` (`messages`, `calls`, `wallpaper`).
 - `system`: sistem ayarı yedeği. Ayarlar ve varsayılan uygulamalar alınır, Wi-Fi ağları alınmaz.
+
+`files` ve `system` işlerinde isteğe bağlı `batch` (`YYYY-MM-DD_HH-MM-SS`) PC'deki basışın klasör adıdır; telefon yedeği o adla alır. Alan yoksa veya biçime uymuyorsa telefon kendi saatini kullanır.
 
 EasyADB işi yazar ve EasyADB'nin dışa kapalı `JobService`'ini root ile başlatır (`am start-foreground-service`). Başlamazsa ana ekranı açar. EasyADB dosyayı okur ve siler. PC güvenilmiyorsa kullanıcıya sorar (bildirim ve uygulama içi pencere): Reddet, Yalnızca bu sefer, Bu bilgisayara güven. Beklerken durum `waiting` olur (`stage`: `approval`, bildirim gösterilemiyorsa `open` ve EasyADB uygulamayı ekrana açar). Yanıt `rejected`, 2 dakika sonra `expired` olur. `pc` alanı boşsa her seferinde sorulur. Durum `job-status.json` dosyasındadır (istek durumuyla aynı biçim). Bittiğinde `notes[]` yapılan yedekleri bildirir: `id:<yedek kimliği>` ve `system:<sistem yedeği kimliği>`. EasyADB bunları bir `pull` gibi PC'ye çeker. `job-cancel` dosyası `id` değerini taşıyorsa EasyADB işi durdurur ve `cancelled` yazar. İş yalnızca bu dosyadan alınır, intent'ten değil.
 
@@ -153,7 +157,7 @@ EasyADB işi yazar ve EasyADB'nin dışa kapalı `JobService`'ini root ile başl
 
 EasyADB sormadan gönderir: EasyADB kurulu değilse, `su` çalışmıyorsa veya 15 saniye içinde durum gelmezse (`job.json` silinir). `receive` türünü bilmeyen eski EasyADB `failed` (`unsupported: receive`) yazar; EasyADB gönderimi durdurur ve güncelleme ister.
 
-**PC yedeğini izleme** (`type: "watch"`). EasyADB kendi uygulama ve klasör yedeğini telefonda gösterir. Alanlar: `names[]` (paketler ya da klasör adları), `packages[]` (uygulama yedeğinde `names` ile aynı, klasörde boş), `parts[]` (`apk`, `obb`, `data`, `external`, `media`; klasörde boş). Onay sorulmaz. Yedek telefonu beklemez; EasyADB uygulamayı ekrana açmaz. EasyADB saniyede bir `job-progress.json` yazar: `id`, `state` (`running`, `done`, `failed`, `cancelled`), `index`, `stage`, `done`, `total`, `beat` ve `results[]` (biten öğeler sırayla: `done`, `warning`, `failed`, `skipped`). Telefon `job-status.json` dosyasına `cancelled` yazarsa yedek iptal olur; `job-skip` dosyasındaki paket süren uygulamaysa atlanır. Bitince EasyADB alınmamış `job.json` dosyasını siler.
+**PC yedeğini izleme** (`type: "watch"`). EasyADB kendi uygulama yedeğini telefonda gösterir. Alanlar: `names[]` (paketler), `packages[]` (`names` ile aynı), `parts[]` (`apk`, `obb`, `data`, `external`, `media`). Onay sorulmaz. Yedek telefonu beklemez; EasyADB uygulamayı ekrana açmaz. EasyADB saniyede bir `job-progress.json` yazar: `id`, `state` (`running`, `done`, `failed`, `cancelled`), `index`, `stage`, `done`, `total`, `beat` ve `results[]` (biten öğeler sırayla: `done`, `warning`, `failed`, `skipped`). Telefon `job-status.json` dosyasına `cancelled` yazarsa yedek iptal olur; `job-skip` dosyasındaki paket süren uygulamaysa atlanır. Bitince EasyADB alınmamış `job.json` dosyasını siler.
 
 **PC kaydı** (`pc-backups.json`): `[{ "package": "...", "versionName": "...", "createdAt": "..." }]` (en yeni 500 kayıt). EasyADB PC'ye uygulama yedeği aldığında ekler; EasyADB "bekleyen" ve "güncellenen" hesabında kullanır.
 

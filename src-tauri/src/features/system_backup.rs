@@ -237,29 +237,65 @@ pub struct SystemReport {
     pub failed: Vec<SystemFailure>,
 }
 
-/// Whether `id` names a snapshot: `<time of the operation>/system.json`, or a file such as
-/// `system_20260101-100000.json` that was made before operations had folders.
+/// `system`, or `system (2)` when that name was taken: the folder of a snapshot in its operation.
+fn is_system_folder(name: &str) -> bool {
+    name == "system"
+        || name
+            .strip_prefix("system (")
+            .and_then(|rest| rest.strip_suffix(')'))
+            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Whether `id` names a snapshot: `<time of the operation>/system/system.json`, or one made
+/// before: `<time of the operation>/system.json` or `system_20260101-100000.json`.
 pub fn is_file_name(id: &str) -> bool {
-    match id.split_once('/') {
-        Some((batch, file)) => manifest::is_segment(batch) && file == "system.json",
-        None => manifest::is_segment(id) && id.starts_with("system_") && id.ends_with(".json"),
+    match id.split('/').collect::<Vec<_>>().as_slice() {
+        [name] => {
+            manifest::is_segment(name) && name.starts_with("system_") && name.ends_with(".json")
+        }
+        [batch, file] => manifest::is_segment(batch) && *file == "system.json",
+        [batch, folder, file] => {
+            manifest::is_segment(batch) && is_system_folder(folder) && *file == "system.json"
+        }
+        _ => false,
     }
+}
+
+/// Every name in the backup folder that may be a snapshot.
+fn snapshot_ids(root: &Path) -> Vec<String> {
+    let names = |dir: &Path| -> Vec<(String, bool)> {
+        std::fs::read_dir(dir)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .map(|e| {
+                        let name = e.file_name().to_string_lossy().into_owned();
+                        (name, e.path().is_dir())
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut ids = Vec::new();
+    for (name, is_dir) in names(root) {
+        if !is_dir {
+            ids.push(name);
+            continue;
+        }
+        ids.push(format!("{name}/system.json"));
+        for (folder, _) in names(&root.join(&name)) {
+            if is_system_folder(&folder) {
+                ids.push(format!("{name}/{folder}/system.json"));
+            }
+        }
+    }
+    ids
 }
 
 /// Snapshots in the backup folder, newest first.
 pub fn list(root: &Path) -> Vec<SystemSummary> {
-    let Ok(entries) = std::fs::read_dir(root) else {
-        return Vec::new();
-    };
-    let ids = entries.flatten().map(|entry| {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if entry.path().is_dir() {
-            format!("{name}/system.json")
-        } else {
-            name
-        }
-    });
-    let mut found: Vec<SystemSummary> = ids
+    let mut found: Vec<SystemSummary> = snapshot_ids(root)
+        .into_iter()
         .filter_map(|id| {
             if !is_file_name(&id) {
                 return None;
@@ -587,6 +623,34 @@ mod tests {
             fake.calls()
                 .iter()
                 .any(|c| c.contains("add-network Home wpa2 'secret pass'"))
+        );
+    }
+
+    #[test]
+    fn knows_snapshot_names_of_every_layout() {
+        for good in [
+            "2026-01-01_10-00-00/system/system.json",
+            "2026-01-01_10-00-00/system (2)/system.json",
+            "2026-01-01_10-00-00/system.json",
+            "system_20260101-100000.json",
+        ] {
+            assert!(is_file_name(good), "{good}");
+        }
+        for bad in [
+            "a/apps/system.json",
+            "a/system/other.json",
+            "../system/system.json",
+            "a/b/c/system.json",
+        ] {
+            assert!(!is_file_name(bad), "{bad}");
+        }
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("2026-01-01_10-00-00/system");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("system.json"), SNAPSHOT).unwrap();
+        assert_eq!(
+            list(root.path())[0].id,
+            "2026-01-01_10-00-00/system/system.json"
         );
     }
 

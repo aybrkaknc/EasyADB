@@ -18,6 +18,7 @@ export async function runPhoneData(
   t: TFunction,
   device: DeviceEntry,
   choices: PhoneChoice[],
+  batch: string,
   retry: (keys: string[]) => void,
 ) {
   const outcomes = await runJob({
@@ -31,6 +32,7 @@ export async function runPhoneData(
         device.serial,
         choices.filter((c): c is (typeof KINDS)[number] => c !== "system"),
         choices.includes("system"),
+        batch,
       ),
     report: (list) => reportOutcomes(list).map((r) => ({ ...r, key: kindOf(r.key) })),
     retry,

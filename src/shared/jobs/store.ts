@@ -14,15 +14,7 @@ import { errorText, isAppError } from "../lib/errors";
 import { appName } from "../lib/format";
 
 export type JobKind =
-  | "app"
-  | "folders"
-  | "pull"
-  | "speed"
-  | "phoneData"
-  | "restore"
-  | "systemRestore"
-  | "push"
-  | "deleteCopies";
+  "app" | "pull" | "speed" | "phoneData" | "restore" | "systemRestore" | "push" | "deleteCopies";
 
 export type ItemState =
   "waiting" | "running" | "done" | "warning" | "skipped" | "failed" | "cancelled";
@@ -183,7 +175,6 @@ const MOVES = ["apk", "obb", "data", "external", "media", "files", "pull", "push
 /** The steps of each kind of job, in the order they come. */
 export const STEPS: Record<JobKind, string[]> = {
   app: ["apk", "obb", "data", "external", "media"],
-  folders: ["files"],
   pull: ["pull"],
   speed: [],
   phoneData: ["phone_wait", "phone_approval", "files", "pull"],
@@ -197,7 +188,7 @@ const patchJob = (id: string, change: (job: Job) => Job) =>
   useJobs.setState((s) => ({ jobs: s.jobs.map((j) => (j.id === id ? change(j) : j)) }));
 
 /** The jobs that back something up. Their windows name what is being backed up. */
-export const BACKUPS: JobKind[] = ["app", "folders", "phoneData"];
+export const BACKUPS: JobKind[] = ["app", "phoneData"];
 
 /** The jobs that do harm when they are cut off, so cancelling them is asked about first. */
 export const ASKS_BEFORE_CANCEL: JobKind[] = [...BACKUPS, "restore", "systemRestore"];
@@ -296,7 +287,7 @@ function finish(
     speed: end.speed,
     retry: end.retry,
     folder:
-      ["app", "folders", "pull", "phoneData"].includes(job.kind) &&
+      ["app", "pull", "phoneData"].includes(job.kind) &&
       items.some((i) => i.state === "done" || i.state === "warning"),
   };
   useJobs.setState((s) => ({

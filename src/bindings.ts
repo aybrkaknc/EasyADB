@@ -30,22 +30,20 @@ export const commands = {
 	/**  The icons of the given apps that this PC has. Copies what the phone has new first. */
 	loadAppIcons: (serial: string, packages: string[], options?: InvokeOptions) => __TAURI_INVOKE<AppIcon_Serialize[]>("load_app_icons", { serial, packages }, options),
 	listBackups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupSummary_Serialize[]>("list_backups", undefined, options),
-	startBackup: (taskId: string, serial: string, packages: string[], options: BackupOptions_Deserialize, _options?: InvokeOptions) => __TAURI_INVOKE<BackupOutcome_Serialize[]>("start_backup", { taskId, serial, packages, options }, _options),
+	startBackup: (taskId: string, serial: string, packages: string[], options: BackupOptions_Deserialize, batch: string, _options?: InvokeOptions) => __TAURI_INVOKE<BackupOutcome_Serialize[]>("start_backup", { taskId, serial, packages, options, batch }, _options),
 	startRestore: (taskId: string, serial: string, backupId: string, options: RestoreOptions, _options?: InvokeOptions) => __TAURI_INVOKE<RestoreReport_Serialize>("start_restore", { taskId, serial, backupId, options }, _options),
 	/**  EasyADB backups that are on the phone, for the "copy to PC" prompt. */
 	listPhoneBackups: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<PhoneBackup_Serialize[]>("list_phone_backups", { serial }, options),
 	/**  System snapshot files (`system_*.json`) on the phone that are not on the PC yet. */
 	listPhoneSystem: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("list_phone_system", { serial }, options),
 	pullPhoneBackups: (taskId: string, serial: string, ids: string[], system: string[], options?: InvokeOptions) => __TAURI_INVOKE<PullOutcome_Serialize[]>("pull_phone_backups", { taskId, serial, ids, system }, options),
-	/**  Messages, call logs, folders and wallpapers on the PC, from `files.json` backups. */
+	/**  Messages, call logs and wallpapers on the PC, from `files.json` backups. */
 	listFileSets: (options?: InvokeOptions) => __TAURI_INVOKE<FileSetSummary_Serialize[]>("list_file_sets", undefined, options),
 	/**  Removes backups from the phone after checking that the PC holds the same, intact copy. */
 	deletePhoneBackups: (taskId: string, serial: string, ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<PullOutcome_Serialize[]>("delete_phone_backups", { taskId, serial, ids }, options),
 	/**  Copies a backup from the PC into the phone's backup folder, for EasyADB to restore. */
 	pushBackupToPhone: (taskId: string, serial: string, backupId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("push_backup_to_phone", { taskId, serial, backupId }, options),
-	/**  Streams folders of the phone's shared storage into one backup on the PC. */
-	startFolderBackup: (taskId: string, serial: string, names: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("start_folder_backup", { taskId, serial, names }, options),
-	startPhoneJob: (taskId: string, serial: string, kinds: string[], system: boolean, options?: InvokeOptions) => __TAURI_INVOKE<PullOutcome_Serialize[]>("start_phone_job", { taskId, serial, kinds, system }, options),
+	startPhoneJob: (taskId: string, serial: string, kinds: string[], system: boolean, batch: string, options?: InvokeOptions) => __TAURI_INVOKE<PullOutcome_Serialize[]>("start_phone_job", { taskId, serial, kinds, system, batch }, options),
 	phoneCounts: (serial: string, options?: InvokeOptions) => __TAURI_INVOKE<PhoneCounts_Serialize>("phone_counts", { serial }, options),
 	/**  The user's answer to a [`PhoneRequestAsk`]. False when the question had ended before. */
 	answerPhoneRequest: (phone: string, batch: string, decision: Decision, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("answer_phone_request", { phone, batch, decision }, options),
@@ -599,7 +597,7 @@ export type HardwareInfo_Serialize = {
 	storageTotalKb: number | null,
 };
 
-export type Kind = "media" | "folders" | "wallpaper" | "calls" | "messages";
+export type Kind = "wallpaper" | "calls" | "messages";
 
 export type LiveMetrics = LiveMetrics_Serialize | LiveMetrics_Deserialize;
 
@@ -699,7 +697,7 @@ export type PhoneBackup_Deserialize = {
 	needsRoot: boolean,
 	/**  A backup with this id is already in the PC backup folder. */
 	onPc: boolean,
-	/**  Set for file backups (messages, call logs, folders, wallpapers). */
+	/**  Set for file backups (messages, call logs, wallpapers). */
 	fileKind?: Kind | null,
 };
 
@@ -715,7 +713,7 @@ export type PhoneBackup_Serialize = {
 	needsRoot: boolean,
 	/**  A backup with this id is already in the PC backup folder. */
 	onPc: boolean,
-	/**  Set for file backups (messages, call logs, folders, wallpapers). */
+	/**  Set for file backups (messages, call logs, wallpapers). */
 	fileKind: Kind | null,
 };
 
@@ -798,13 +796,13 @@ export type PhoneRequestAsk = {
 	model: string,
 	/**  The group the request belongs to, which the answer covers. */
 	batch: string,
-	/**  `app`, `folders`, `pull` or `speed`. */
+	/**  `app`, `pull` or `speed`. */
 	kind: string,
-	/**  The first few packages, folders or backups. */
+	/**  The first few packages or backups. */
 	names: string[],
 	/**  The name the phone shows for the first app; empty when it sent none. */
 	label: string,
-	/**  Apps, folders or backups in all; megabytes for `speed`. */
+	/**  Apps or backups in all; megabytes for `speed`. */
 	count: number,
 	data: boolean,
 	obb: boolean,

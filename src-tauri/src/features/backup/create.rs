@@ -239,8 +239,12 @@ pub fn create(job: &Job, package: &str, options: &BackupOptions) -> AppResult<Cr
         }),
         Err(err) => {
             let _ = fs::remove_dir_all(&dir);
-            // Nothing else of this operation may be there yet.
-            let _ = fs::remove_dir(job.root);
+            // Nothing else of this operation may be there yet: its `apps` folder and its own.
+            if fs::remove_dir(job.root).is_ok() {
+                if let Some(batch) = job.root.parent() {
+                    let _ = fs::remove_dir(batch);
+                }
+            }
             Err(err)
         }
     }

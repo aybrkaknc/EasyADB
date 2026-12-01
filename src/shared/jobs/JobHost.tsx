@@ -436,7 +436,7 @@ function ResultDialog({ result }: { result: Result }) {
     result.total === 1
       ? result.items[0]?.name
       : result.total > 1 && backup
-        ? t(`job.summary.${result.kind as "app" | "folders" | "phoneData"}`, {
+        ? t(`job.summary.${result.kind as "app" | "phoneData"}`, {
             done: kept,
             total: result.total,
           })

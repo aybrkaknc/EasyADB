@@ -10,11 +10,12 @@ Versiyon numaralandırması [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Yayınlanmamış]
 
 ### Eklenenler
+- Tek basışta seçilen her şey tek tarih klasörüne, `apps`, `calls`, `messages`, `wallpaper` ve `system` alt klasörleriyle yazılır; iki uygulamada da. Eski yedekler okunmaya devam eder
+- Klasör yedeği iki uygulamadan kaldırıldı
 - Telefon verilerinde mesaj ve arama kaydı adedi: PC'de seçim kutularının yanında, telefonda yedek ekranlarında ve yeni yedeklerin listesinde görünür. Telefonda mesaj ve arama geri yüklemesi artık yalnız eksik kayıtları ekler, hiçbir şeyi silmez
 - Medya (`Android/media`) yedek parçası: boyutu gösterilir, ayrı seçilir ve silmeden geri yüklenir. Geri yüklemede her parçanın kendi kutusu vardır; tahmini boyut seçili bütün parçaları toplar. Uygulama yedeğinde varsayılan APK ve Veri'dir
 - Telefondan PC'ye doğrudan yedekleme: EasyADB'nin paylaşılan klasöre bıraktığı istekler yapılır ([sözleşme](../specs/EASYANDROID_INTEROP.md)). İlk istekte sorulur, "Bu telefona güven" sonrası sormadan çalışır. Ayarlar'da güvenilen telefonlar listelenir ve unutulabilir
 - Uygulama yedeğinde `data_de`, isteğe bağlı `Android/data`, önbellek dışlama ve veri alınmadan önce uygulamayı kapatma
-- "Klasörler" sekmesi: telefonun klasörlerini telefonda yer kaplamadan doğrudan PC'ye akıtır
 - "Telefon verileri" sekmesi: mesaj, arama kaydı, duvar kâğıdı ve sistem ayarı yedeklerini EasyADB'ye yaptırır ve PC'ye çeker
 - `files.json` yedeklerini (mesaj, arama kaydı, klasör, duvar kâğıdı) telefondan çekme ve "Telefona gönder" ile telefona geri gönderme
 - Çekilen yedeklerin telefondaki kopyasını, PC kopyası doğrulandıktan sonra ve her seferinde sorarak silme

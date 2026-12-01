@@ -194,10 +194,18 @@ pub fn is_segment(name: &str) -> bool {
             .any(|c| c.is_control() || "/\\:*?\"<>|".contains(c))
 }
 
-/// A backup id: `<time of the operation>/<app or kind>`, or one name for a backup made before
-/// operations had folders of their own.
+/// A backup id: `<time of the operation>/apps/<app>` or `<time of the operation>/<kind>`.
+/// Older backups have no `apps` folder, or one name only.
 pub fn is_id(id: &str) -> bool {
-    id.split('/').count() <= 2 && id.split('/').all(is_segment)
+    id.split('/').count() <= 3 && id.split('/').all(is_segment)
+}
+
+/// The folder of an operation that holds its app backups.
+pub const APPS: &str = "apps";
+
+/// Whether `name` is the folder name of an operation, as [`batch_name`] writes it.
+pub fn is_batch(name: &str) -> bool {
+    name.len() == 19 && chrono::NaiveDateTime::parse_from_str(name, "%Y-%m-%d_%H-%M-%S").is_ok()
 }
 
 /// The folder that holds everything one backup operation makes.
@@ -280,7 +288,8 @@ pub fn id_of(root: &Path, dir: &Path) -> String {
         .join("/")
 }
 
-/// Every folder that can be a backup, with its id: those in `root` and those one level down.
+/// Every folder that can be a backup, with its id: those in `root`, those one level down and
+/// those in an `apps` folder.
 pub fn candidates(root: &Path) -> Vec<(String, PathBuf)> {
     let subfolders = |dir: &Path| -> Vec<PathBuf> {
         fs::read_dir(dir)
@@ -295,17 +304,27 @@ pub fn candidates(root: &Path) -> Vec<(String, PathBuf)> {
     };
     let top = subfolders(root);
     let inner: Vec<PathBuf> = top.iter().flat_map(|dir| subfolders(dir)).collect();
+    let apps: Vec<PathBuf> = inner
+        .iter()
+        .filter(|dir| dir.file_name().is_some_and(|name| name == APPS))
+        .flat_map(|dir| subfolders(dir))
+        .collect();
     top.into_iter()
         .chain(inner)
+        .chain(apps)
         .map(|dir| (id_of(root, &dir), dir))
         .collect()
 }
 
 /// Removes the folder of an operation once nothing is left in it.
 pub fn prune(root: &Path, dir: &Path) {
-    if let Some(parent) = dir.parent().filter(|p| *p != root) {
+    let mut parent = dir.parent();
+    while let Some(folder) = parent.filter(|p| *p != root && p.starts_with(root)) {
         // Fails, as it should, when the folder is not empty.
-        let _ = fs::remove_dir(parent);
+        if fs::remove_dir(folder).is_err() {
+            break;
+        }
+        parent = folder.parent();
     }
 }
 
@@ -437,7 +456,7 @@ mod tests {
             assert!(safe_relative(bad).is_err(), "{bad}");
         }
         let root = tempfile::tempdir().unwrap();
-        for bad in ["..", "a/b/c", "a\\b", ".", "a/..", "/a"] {
+        for bad in ["..", "a/b/c/d", "a\\b", ".", "a/..", "/a"] {
             assert_eq!(
                 resolve(root.path(), bad).unwrap_err().code,
                 ErrorCode::InvalidPath,
@@ -503,6 +522,47 @@ mod tests {
         "appOps": [{ "op": "SYSTEM_ALERT_WINDOW", "mode": "allow" }],
         "batteryExempt": true
     }"#;
+
+    #[test]
+    fn finds_apps_in_their_folder_and_older_layouts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ids = [
+            "2026-01-01_10-00-00/apps/com.a - A",
+            "2026-01-01_10-00-00/com.b - B",
+            "com.c_20260101-100000",
+        ];
+        for id in ids {
+            assert!(is_id(id), "{id}");
+            let dir = tmp.path().join(id);
+            fs::create_dir_all(dir.join("apk")).unwrap();
+            write(&dir, &sample("com.a")).unwrap();
+        }
+        let found: Vec<String> = list(tmp.path()).into_iter().map(|b| b.id).collect();
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert!(ids.iter().all(|id| found.iter().any(|f| f == id)));
+        assert!(!is_id("a/b/c/d") && !is_id("a/../c"));
+
+        // The folders above go with their last backup, and the root stays.
+        let dir = tmp.path().join(ids[0]);
+        fs::remove_dir_all(&dir).unwrap();
+        prune(tmp.path(), &dir);
+        assert!(tmp.path().join("2026-01-01_10-00-00").is_dir());
+        assert!(!tmp.path().join("2026-01-01_10-00-00/apps").exists());
+    }
+
+    #[test]
+    fn knows_the_name_of_an_operation() {
+        assert!(is_batch(&batch_name(&chrono::Local::now())));
+        for bad in [
+            "",
+            "..",
+            "2026-13-01_10-00-00",
+            "2026-01-01_10-00-00/x",
+            "2026-1-1_1-0-0",
+        ] {
+            assert!(!is_batch(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn reads_an_easyandroid_manifest() {

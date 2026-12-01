@@ -36,7 +36,7 @@ pub struct PhoneBackup {
     pub needs_root: bool,
     /// A backup with this id is already in the PC backup folder.
     pub on_pc: bool,
-    /// Set for file backups (messages, call logs, folders, wallpapers).
+    /// Set for file backups (messages, call logs, wallpapers).
     pub file_kind: Option<Kind>,
 }
 
@@ -110,7 +110,8 @@ type Listed = (String, String, String);
 fn read_manifests(device: Device) -> Vec<Listed> {
     let script = format!(
         "for f in {PHONE_ROOT}/*/manifest.json {PHONE_ROOT}/*/files.json \
-         {PHONE_ROOT}/*/*/manifest.json {PHONE_ROOT}/*/*/files.json; \
+         {PHONE_ROOT}/*/*/manifest.json {PHONE_ROOT}/*/*/files.json \
+         {PHONE_ROOT}/*/apps/*/manifest.json; \
          do echo \"{MARK}$f\"; cat \"$f\"; echo; done 2>/dev/null"
     );
     device
@@ -172,7 +173,7 @@ pub fn list(device: Device, local_root: &Path) -> Vec<PhoneBackup> {
 pub fn list_system(device: Device, local_root: &Path) -> Vec<String> {
     device
         .script(&format!(
-            "cd {PHONE_ROOT} 2>/dev/null && ls -1d system_*.json */system.json 2>/dev/null; true"
+            "cd {PHONE_ROOT} 2>/dev/null && ls -1d system_*.json */system.json */system*/system.json 2>/dev/null; true"
         ))
         .map(|out| {
             out.lines()
@@ -449,13 +450,15 @@ fn remove_on_phone(device: Device, id: &str) -> AppResult<()> {
         let _ = device.su(&format!("rm -rf {dir}"));
     }
     if gone() {
-        if let Some((batch, _)) = id.split_once('/') {
-            // The folder of the operation goes with its last backup.
-            let batch = shell::quote(&format!("{PHONE_ROOT}/{batch}"));
+        // The folders above go with their last backup; `rmdir` keeps one that is not empty.
+        let mut parent = id.rsplit_once('/').map(|(parent, _)| parent);
+        while let Some(folder) = parent {
+            let path = shell::quote(&format!("{PHONE_ROOT}/{folder}"));
             let _ = device.script(&format!(
-                "rmdir {batch} 2>/dev/null || su -c {} 2>/dev/null; true",
-                shell::quote(&format!("rmdir {batch}"))
+                "rmdir {path} 2>/dev/null || su -c {} 2>/dev/null; true",
+                shell::quote(&format!("rmdir {path}"))
             ));
+            parent = folder.rsplit_once('/').map(|(parent, _)| parent);
         }
         Ok(())
     } else {
@@ -621,7 +624,7 @@ mod tests {
         assert!(is_id("com.example_20260101-120000"));
         assert!(is_id("2026-01-01_12-00-00/com.example - Örnek (2)"));
         for bad in [
-            "", "..", ".", "a/b/c", "a/", "a/..", "*", "a\\b", "a:b", "a\nb",
+            "", "..", ".", "a/b/c/d", "a/", "a/..", "*", "a\\b", "a:b", "a\nb",
         ] {
             assert!(!is_id(bad), "{bad}");
         }
@@ -778,7 +781,7 @@ mod tests {
     #[test]
     fn refuses_to_delete_names_that_are_not_backup_folders() {
         let fake = FakeAdb::new();
-        for bad in ["", "..", "a/../b", "*", "a/b/c"] {
+        for bad in ["", "..", "a/../b", "*", "a/b/c/d"] {
             assert!(
                 remove_on_phone(Device::new(&fake, "X"), bad).is_err(),
                 "{bad}"
